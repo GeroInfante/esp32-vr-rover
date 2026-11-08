@@ -107,9 +107,10 @@ void conf_pwm()
 
 void read_adc(void * pvParameter)
 {
+    int value = 0;
     while(1)
     {
-        int value = analogRead(pin_sensor); // lee y bloquea (apaga) al ADC
+        value = analogRead(pin_sensor); // lee y bloquea (apaga) al ADC
         Serial.println(value);
         vTaskDelay(pdMS_TO_TICKS(1000));
     }    
