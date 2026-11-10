@@ -1,13 +1,53 @@
 #include <Arduino.h>
+#include "driver_joystick.h"
 #include "driver_car.h"
-#include "driver_adc.h"
 
-void task_control(void * pvParameters);
-void task_adc(void * pvParameters);
+void task_joystick(void * pvParameters);
 void task_monitor(void * pvParameters);
 uint32_t cant_chanels;
 uint32_t * last_value_adc;
 bool flag_read;
+
+//CALLBACKS
+
+void fordward_callback()
+{
+    forward();
+}
+
+void backward_callback()
+{
+    backward();
+}
+
+void stop_callback()
+{
+    stop();
+}
+
+void turn_left_callback()
+{
+    turn_left();
+}
+
+void turn_right_callback()
+{
+    turn_right();
+}
+
+void inertial_callback()
+{
+    inertial();
+}
+
+void none_callback()
+{
+    // No hacer nada
+}
+
+//ESP32 FUNCIONAMIENTO
+
+
 
 void setup()
 {
@@ -15,8 +55,7 @@ void setup()
     flag_read = false;
 
     car_init();
-    xTaskCreate(task_control,"CAR_CONTROL",1024,nullptr,3,nullptr);
-    xTaskCreate(task_adc,"ADC_SENSOR",1024,nullptr,4,nullptr);
+    xTaskCreate(task_joystick,"CAR_CONTROL",1024,nullptr,3,nullptr);
     //xTaskCreate(task_monitor,"MONITOR",1024,nullptr,0,nullptr);
 }
 
@@ -35,36 +74,25 @@ void loop()
     }
 }
 
-void task_control(void * pvParameters)
+void task_joystick(void * pvParameters)
 { 
+    joystick_cfg_t joystick_cfg = {
+        .button = new button_cfg_t[5]{
+            {KEY_RIGHT, fordward_callback, inertial_callback},
+            {KEY_UP, turn_left_callback, inertial_callback},
+            {KEY_DOWN, turn_right_callback, inertial_callback},
+            {KEY_LEFT, backward_callback, inertial_callback},
+            {KEY_NONE, none_callback, none_callback}
+        }
+    };
+    joystick_init(&joystick_cfg);
     while(1)
     {   
-        for(int i = 0; i < cant_chanels; i++)
-            car_set_value(last_value_adc[i]);
-
-        car_set_action();
+        joystick_update();
         vTaskDelay(pdMS_TO_TICKS(50));
     }
 }
 
-void task_adc(void * pvParameters)
-{
-    cant_chanels = adc_get_cant_chanels();
-    last_value_adc = new uint32_t[cant_chanels];
-    
-    for(int i = 0; i < cant_chanels; i++)
-        last_value_adc[i] = 0;
-
-    while(1)
-    {
-        for(int  i = 0; i < cant_chanels;i++)
-        {
-            last_value_adc[i] = adc_get_value(i);
-        }
-            
-        vTaskDelay(pdMS_TO_TICKS(15));
-    }
-}
 
 void task_monitor(void * pvParameters)
 {

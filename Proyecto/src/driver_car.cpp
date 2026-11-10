@@ -1,99 +1,78 @@
+#include <Arduino.h>
 #include "driver_car.h"
 
-//pines para el motor derecho
+// Pines para el motor derecho
 const int PIN_IN1 = 18;
 const int PIN_IN2 = 19;
-//pines para el motor izquierdo
+// Pines para el motor izquierdo
 const int PIN_IN3 = 21;
 const int PIN_IN4 = 22; 
 
-int PIN_ENA = 0; //pnw para el primer motor
-int PIN_ENB = 0; //pnw para el segundo motor
+// ENA y ENB (Cambiados del pin 0 a pines seguros para PWM)
+const int PIN_ENA = 14; // PWM para el motor derecho
+const int PIN_ENB = 27; // PWM para el motor izquierdo
 
-uint32_t array_values[] = {0,0,0,0}; 
-int current_index_values; 
-
-/*        tabla
-
-in1     |  in2  |   efecto
---------------------------
-low     | low   |   parado  
-low     | high  |   gira en un sentido
-high    | low   |   gira en el otro
-high    | high  |   frenado
-*/ 
-
+// Variables para controlar la velocidad (0 a 255)
+const int SPEED_MAX = 255;       // Velocidad máxima
+const int SPEED_TURN = 10;      // Velocidad reducida para la rueda interna de la curva
+const int SPEED_STOP = 0;
 
 void car_init()
 {
-     pinMode(PIN_IN1,OUTPUT);
-     pinMode(PIN_IN2,OUTPUT);
-     pinMode(PIN_IN3,OUTPUT);
-     pinMode(PIN_IN4,OUTPUT);
-     pinMode(PIN_ENA,OUTPUT);
-     pinMode(PIN_ENB,OUTPUT);
-     current_index_values = 0;
+    pinMode(PIN_IN1, OUTPUT);
+    pinMode(PIN_IN2, OUTPUT);
+    pinMode(PIN_IN3, OUTPUT);
+    pinMode(PIN_IN4, OUTPUT);
+    pinMode(PIN_ENA, OUTPUT);
+    pinMode(PIN_ENB, OUTPUT);
+    
+    stop(); // Asegurarnos de que arranque detenido
 }
 
-// esto está fuertemente acoplado al main pero ni ganas de pensar...
-void car_set_value(uint32_t value)
-{  
-     array_values[current_index_values] = value;
-     current_index_values++;
-     if(current_index_values == 4)
-          current_index_values = 0;
-}
-
-void car_set_action()
+// Función auxiliar para no repetir tanto código
+void set_motors(bool in1, bool in2, int pwm_a, bool in3, bool in4, int pwm_b) 
 {
-     //acá debería ir un buen debouncing
-     if(array_values[0] != 0) // adelante
-     {
-          // motor 1 hacia delante
-          digitalWrite(PIN_IN1,true);
-          digitalWrite(PIN_IN2,false);
-          
-          //motor 2 hacia delante
-          digitalWrite(PIN_IN3,true);
-          digitalWrite(PIN_IN4,false);
-     }
-     else if(array_values[3] != 0) // atras
-     {
-          //motor 1 hacia atras
-          digitalWrite(PIN_IN1,false);
-          digitalWrite(PIN_IN2,true);
+    digitalWrite(PIN_IN1, in1);
+    digitalWrite(PIN_IN2, in2);
+    analogWrite(PIN_ENA, pwm_a); // Ajusta la velocidad derecha
 
-          //motor 2 hacia atras
-          digitalWrite(PIN_IN3,false);
-          digitalWrite(PIN_IN4,true);
-     } 
-     else if(array_values[1] != 0) // derecha
-     {
-          // no va else porque deberías poder doblar mientras vas hacia adelante  o detras
-          // mejor opcion es jugar con el pwm y las potencias a cada motor
-          // para testear asumimos que no se puede hacer 2 acciones a la vez
-          // primeramente deberíamos discriminar entre adelante y atras y darle mas o menos potencia a los lados
-          digitalWrite(PIN_IN1,true);
-          digitalWrite(PIN_IN2,false);
+    digitalWrite(PIN_IN3, in3);
+    digitalWrite(PIN_IN4, in4);
+    analogWrite(PIN_ENB, pwm_b); // Ajusta la velocidad izquierda
+}
 
-          digitalWrite(PIN_IN3,false);
-          digitalWrite(PIN_IN4,false);
+void forward()
+{
+    // Ambos adelante a máxima velocidad
+    set_motors(HIGH, LOW, SPEED_MAX, HIGH, LOW, SPEED_MAX);
+}
 
-     } else if(array_values[2] != 0) // izquierda
-     {
-          digitalWrite(PIN_IN1,false);
-          digitalWrite(PIN_IN2,false);
+void backward()
+{
+    // Ambos atrás a máxima velocidad
+    set_motors(LOW, HIGH, SPEED_MAX, LOW, HIGH, SPEED_MAX);
+}
 
-          digitalWrite(PIN_IN3,true);
-          digitalWrite(PIN_IN4,false);
-     }
-     else  // apagamos todo
-     {
-          digitalWrite(PIN_IN1,false);
-          digitalWrite(PIN_IN2,false);
+void stop()
+{
+    // Freno lógico (HIGH/HIGH) y PWM a 0
+    set_motors(HIGH, HIGH, SPEED_STOP, HIGH, HIGH, SPEED_STOP);
+}
 
-          digitalWrite(PIN_IN3,false);
-          digitalWrite(PIN_IN4,false);
-     }
+void turn_left()
+{
+    // Para girar a la izq: ambos van para adelante, pero el motor izquierdo va más despacio.
+    // El motor derecho empuja con fuerza, cerrando la curva hacia la izquierda.
+    set_motors(HIGH, LOW, SPEED_MAX, HIGH, LOW, SPEED_TURN);
+}
 
+void turn_right()
+{
+    // Para girar a la der: ambos van para adelante, pero el motor derecho va más despacio.
+    set_motors(HIGH, LOW, SPEED_TURN, HIGH, LOW, SPEED_MAX);
+}
+void inertial()
+{
+    // Ambos motores en se dejan con el rotor libre (LOW/LOW)
+    set_motors(LOW, LOW, SPEED_STOP, LOW, LOW, SPEED_STOP);
 }

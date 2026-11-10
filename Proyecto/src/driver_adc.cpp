@@ -15,12 +15,13 @@ void adc_init()
     analogSetAttenuation(ADC_11db);
 }
 
-uint32_t adc_get_cant_chanels()
-{
-    return ADC_CHANNEL_COUNT;
-}
 
-uint32_t adc_get_value(uint8_t chanel)
+uint32_t *adc_get_values()
 {
-    return analogRead(chanels[chanel]);
+    uint32_t *values = new uint32_t[ADC_CHANNEL_COUNT];
+    for (int i = 0; i < ADC_CHANNEL_COUNT; i++)
+    {
+        values[i] = analogRead(chanels[i]);
+    }
+    return values;
 }
