@@ -10,34 +10,44 @@ bool flag_read;
 
 //CALLBACKS
 
-void fordward_callback()
+void forward_pressed_callback()
 {
-    forward();
+    car_set_forward(true);
 }
 
-void backward_callback()
+void forward_released_callback()
 {
-    backward();
+    car_set_forward(false);
 }
 
-void stop_callback()
+void backward_pressed_callback()
 {
-    stop();
+    car_set_backward(true);
 }
 
-void turn_left_callback()
+void backward_released_callback()
 {
-    turn_left();
+    car_set_backward(false);
 }
 
-void turn_right_callback()
+void turn_left_pressed_callback()
 {
-    turn_right();
+    car_set_turn_left(true);
 }
 
-void inertial_callback()
+void turn_left_released_callback()
 {
-    inertial();
+    car_set_turn_left(false);
+}
+
+void turn_right_pressed_callback()
+{
+    car_set_turn_right(true);
+}
+
+void turn_right_released_callback()
+{
+    car_set_turn_right(false);
 }
 
 void none_callback()
@@ -55,7 +65,7 @@ void setup()
     flag_read = false;
 
     car_init();
-    xTaskCreate(task_joystick,"CAR_CONTROL",1024,nullptr,3,nullptr);
+    xTaskCreate(task_joystick,"CAR_CONTROL",2048,nullptr,3,nullptr);
     //xTaskCreate(task_monitor,"MONITOR",1024,nullptr,0,nullptr);
 }
 
@@ -78,10 +88,10 @@ void task_joystick(void * pvParameters)
 { 
     joystick_cfg_t joystick_cfg = {
         .button = new button_cfg_t[5]{
-            {KEY_RIGHT, fordward_callback, inertial_callback},
-            {KEY_UP, turn_left_callback, inertial_callback},
-            {KEY_DOWN, turn_right_callback, inertial_callback},
-            {KEY_LEFT, backward_callback, inertial_callback},
+            {KEY_RIGHT, turn_right_pressed_callback, turn_right_released_callback},
+            {KEY_UP, forward_pressed_callback, forward_released_callback},
+            {KEY_DOWN, backward_pressed_callback, backward_released_callback},
+            {KEY_LEFT, turn_left_pressed_callback, turn_left_released_callback},
             {KEY_NONE, none_callback, none_callback}
         }
     };

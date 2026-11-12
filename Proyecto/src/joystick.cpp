@@ -18,13 +18,13 @@ void joystick_init(joystick_cfg_t * cfg)
 void joystick_update()
 {
     actual_buttons_values = adc_get_values();
-    Serial.println("ADC Values: ");
+    /*Serial.println("ADC Values: ");
     for (int i = 0; i < BUTTONS_COUNT; i++)
     {
         Serial.print(actual_buttons_values[i]);
         Serial.print(" ");
     }
-    Serial.println();
+    Serial.println();*/
     for (int i = KEY_RIGHT; i <= KEY_LEFT; i++)
     {
         // Detectar cambio de estado
