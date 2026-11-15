@@ -20,7 +20,16 @@ puertos y el protocolo de movimiento se mantienen.
 
 ## Comportamiento que se conserva
 
-- La página ofrece control por giroscopio y por botones.
+- La página ofrece control por giroscopio y por joystick virtual. El joystick
+  táctil/envío por arrastre regula la magnitud según su distancia al centro;
+  las flechas y WASD también lo manejan, aumentando progresivamente la velocidad
+  mientras se mantiene una tecla.
+- El control alternativo se detiene al soltar las teclas, soltar el joystick o
+  perder el foco de la ventana.
+- Solo el primer cliente WebSocket conectado obtiene el control. Las conexiones
+  posteriores se cierran y la interfaz vuelve a intentar conectarse cada dos
+  segundos; podrá tomar el control cuando el cliente activo se desconecte.
+- Al desconectarse el controlador, el firmware detiene el auto y libera el turno.
 - Los comandos siguen usando el formato `beta,gamma` y se envían por WebSocket
   al puerto 81.
 - El servidor HTTP continúa sirviendo la interfaz en `/` por el puerto 80.
