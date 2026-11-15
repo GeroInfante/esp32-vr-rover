@@ -1,6 +1,6 @@
 #include <Arduino.h>
-
 #include "control.h"
+#include "driver_car.h"
 
 namespace {
 constexpr int ZONA_MUERTA = 10;
@@ -15,28 +15,36 @@ int calcularIntensidad(int valor) {
 }
 
 void moverAdelante(int velocidad) {
-  Serial.printf("[MOTOR DUMMY] -> ADELANTE  | Velocidad: %d%%\n", velocidad);
+  Serial.printf("[CONTROL] Adelante | Velocidad: %d%%\n", velocidad);
+  car_set_forward(true);
 }
 
 void moverAtras(int velocidad) {
-  Serial.printf("[MOTOR DUMMY] -> ATRAS     | Velocidad: %d%%\n", velocidad);
+  Serial.printf("[CONTROL] Atras | Velocidad: %d%%\n", velocidad);
+  car_set_backward(true);
 }
 
 void girarIzquierda(int intensidad) {
-  Serial.printf("[MOTOR DUMMY] -> IZQUIERDA | Giro: %d%%\n", intensidad);
+  Serial.printf("[CONTROL] Izquierda | Giro: %d%%\n", intensidad);
+  car_set_turn_left(true);
 }
 
 void girarDerecha(int intensidad) {
-  Serial.printf("[MOTOR DUMMY] -> DERECHA   | Giro: %d%%\n", intensidad);
+  Serial.printf("[CONTROL] Derecha | Giro: %d%%\n", intensidad);
+  car_set_turn_right(true);
 }
 
 void detenerAuto() {
-  Serial.println("[MOTOR DUMMY] -> DETENIDO");
+  Serial.println("[CONTROL] Detenido");
+  car_set_forward(false);
+  car_set_backward(false);
+  car_set_turn_left(false);
+  car_set_turn_right(false);
 }
 }
 
 void procesarMovimiento(int beta, int gamma) {
-  if (abs(beta) < ZONA_MUERTA && abs(gamma) < ZONA_MUERTA) {
+  if (abs(beta) < ZONA_MUERTA) {
     detenerAuto();
     return;
   }
