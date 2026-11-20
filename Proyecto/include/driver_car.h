@@ -5,3 +5,4 @@ void accelerate(float speed);
 void shift_gear();
 void brake();
 void turn_wheels(float angle);
+void update_motors();

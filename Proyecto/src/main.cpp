@@ -7,9 +7,12 @@ void setup() {
   Serial.begin(115200);
   delay(500);
   car_init();
-  iniciarInterfazWeb();
+
+  //iniciarInterfazWeb();
 }
 
 void loop() {
-  actualizarInterfazWeb();
+  //actualizarInterfazWeb();
+  turn_wheels(1);
+  update_motors();
 }
