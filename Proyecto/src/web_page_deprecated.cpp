@@ -1,4 +1,4 @@
-#include "web_page.h"
+#include "web_page_deprecated.h"
 
 const char paginaHTML[] PROGMEM = R"rawliteral(
 <!DOCTYPE html>

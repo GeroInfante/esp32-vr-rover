@@ -1,13 +1,22 @@
 #include <Arduino.h>
-#include "driver_car.h"
+#include "control.h"
+#include "driver_car_actions.h"
+#include "driver_control_giroscope.h"
+#include "driver_control_keys.h"
+#include "web_control_interface.h"
 
-#include "web_interface.h"
+namespace {
+DriverCarActions carActions;
+GyroscopeDriver gyroscopeDriver(carActions);
+KeysDriver keysDriver(carActions);
+ControlRouter controlRouter;
+} // namespace
 
 void setup() {
   Serial.begin(115200);
-  delay(500);
-  car_init();
-  iniciarInterfazWeb();
+  controlRouter.registerDriver(gyroscopeDriver);
+  controlRouter.registerDriver(keysDriver);
+  iniciarInterfazWeb(controlRouter);
 }
 
 void loop() {
