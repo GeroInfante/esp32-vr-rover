@@ -19,7 +19,9 @@ bool GyroscopeDriver::process(const JsonVariantConst &data) {
 		return false;
 	}
 
-	Serial.printf("[GyroscopeDriver] -> Throttle (beta): %.2f | Steering (gamma): %.2f\n", beta, gamma);
+	Serial.printf("[GyroscopeDriver] -> Input beta: %.2f | gamma: %.2f\n", beta, gamma);
+	Serial.printf("[GyroscopeDriver] -> Throttle (beta): %.2f\n", beta);
+	Serial.printf("[GyroscopeDriver] -> Steering (gamma): %.2f\n", gamma);
 	actions_.setThrottle(beta);
 	actions_.setSteering(gamma);
 	return true;

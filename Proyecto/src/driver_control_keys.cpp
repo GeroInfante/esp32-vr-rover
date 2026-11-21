@@ -3,7 +3,7 @@
 #include <Arduino.h>
 
 const char *KeysDriver::id() const {
-	return "keys";
+	return "wasd";
 }
 
 bool KeysDriver::process(const JsonVariantConst &data) {
