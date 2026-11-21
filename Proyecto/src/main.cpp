@@ -5,6 +5,7 @@
 #include "driver_control_joystick.h"
 #include "driver_control_keys.h"
 #include "web_control_interface.h"
+#include "driver_car.h"
 
 namespace {
 DriverCarActions carActions;
@@ -21,8 +22,12 @@ void setup() {
   controlRouter.registerDriver(wasdDriver);
   iniciarInterfazWeb(controlRouter);
   iniciarStreamCamara();
+  car_init();
 }
 
 void loop() {
   actualizarInterfazWeb();
+  accelerate(1);
+  update_motors();
+
 }
