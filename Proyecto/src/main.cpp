@@ -22,12 +22,12 @@ void setup() {
   controlRouter.registerDriver(wasdDriver);
   iniciarInterfazWeb(controlRouter);
   iniciarStreamCamara();
-  car_init();
+  // car_init();
 }
 
 void loop() {
   actualizarInterfazWeb();
-  accelerate(1);
-  update_motors();
+  // accelerate(1);
+  // update_motors();
 
 }

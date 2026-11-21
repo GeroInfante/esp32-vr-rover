@@ -11,7 +11,7 @@ const int PIN_PWM_RIGHT = 14;
 // Motor izquierdo: ambos motores delanteros/traseros conectados en paralelo
 const int PIN_IN1_LEFT = 15;
 const int PIN_IN2_LEFT = 2;
-const int PIN_PWM_LEFT = 4;
+const int PIN_PWM_LEFT = 16;
 
 
 static int signed_pwm_turn_wheels = 0;
