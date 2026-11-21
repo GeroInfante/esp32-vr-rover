@@ -1,63 +1,60 @@
-#include <Arduino.h>
 #include "control.h"
-#include "driver_car.h"
 
-namespace {
-constexpr int ZONA_MUERTA = 10;
-constexpr int ANGULO_MAXIMO = 45;
-constexpr int INTENSIDAD_MAXIMA = 100;
+#include <Arduino.h>
+#include <string.h>
 
-int calcularIntensidad(int valor) {
-  return constrain(
-      map(abs(valor), ZONA_MUERTA, ANGULO_MAXIMO, 0, INTENSIDAD_MAXIMA),
-      0,
-      INTENSIDAD_MAXIMA);
-}
-
-void moverAdelante(int velocidad) {
-  Serial.printf("[CONTROL] Adelante | Velocidad: %d%%\n", velocidad);
-  car_set_forward(true);
-}
-
-void moverAtras(int velocidad) {
-  Serial.printf("[CONTROL] Atras | Velocidad: %d%%\n", velocidad);
-  car_set_backward(true);
-}
-
-void girarIzquierda(int intensidad) {
-  Serial.printf("[CONTROL] Izquierda | Giro: %d%%\n", intensidad);
-  car_set_turn_left(true);
-}
-
-void girarDerecha(int intensidad) {
-  Serial.printf("[CONTROL] Derecha | Giro: %d%%\n", intensidad);
-  car_set_turn_right(true);
-}
-
-void detenerAuto() {
-  Serial.println("[CONTROL] Detenido");
-  car_set_forward(false);
-  car_set_backward(false);
-  car_set_turn_left(false);
-  car_set_turn_right(false);
-}
-}
-
-void procesarMovimiento(int beta, int gamma) {
-  if (abs(beta) < ZONA_MUERTA) {
-    detenerAuto();
-    return;
+bool ControlRouter::registerDriver(ControlDriver &driver) {
+  if (driverCount_ >= maxDrivers || findDriver(driver.id()) != nullptr) {
+    return false;
   }
 
-  if (beta < -ZONA_MUERTA) {
-    moverAdelante(calcularIntensidad(beta));
-  } else if (beta > ZONA_MUERTA) {
-    moverAtras(calcularIntensidad(beta));
+  drivers_[driverCount_++] = &driver;
+  return true;
+}
+
+bool ControlRouter::handleFrame(const uint8_t *frame, size_t length) {
+  if (frame == nullptr || length == 0 || length > maxFrameSize) {
+    return false;
   }
 
-  if (gamma < -ZONA_MUERTA) {
-    girarIzquierda(calcularIntensidad(gamma));
-  } else if (gamma > ZONA_MUERTA) {
-    girarDerecha(calcularIntensidad(gamma));
+  JsonDocument document;
+  if (deserializeJson(document, frame, length) != DeserializationError::Ok ||
+      !document.is<JsonObject>()) {
+    return false;
   }
+
+  const char *type = document["type"] | "";
+  if (strcmp(type, "select") == 0) {
+    const char *driverId = document["driver"] | "";
+    ControlDriver *driver = findDriver(driverId);
+    if (driver == nullptr) {
+      Serial.printf("[ControlRouter] Driver desconocido: %s\n", driverId);
+      return false;
+    }
+
+    selectedDriver_ = driver;
+    Serial.printf("[ControlRouter] Driver activo seleccionado: %s\n", driverId);
+    return true;
+  }
+
+  if (strcmp(type, "control") != 0 || selectedDriver_ == nullptr ||
+      !document.containsKey("data")) {
+    return false;
+  }
+
+  return selectedDriver_->process(document["data"].as<JsonVariantConst>());
+}
+
+ControlDriver *ControlRouter::findDriver(const char *id) const {
+  if (id == nullptr || id[0] == '\0') {
+    return nullptr;
+  }
+
+  for (size_t index = 0; index < driverCount_; ++index) {
+    if (strcmp(drivers_[index]->id(), id) == 0) {
+      return drivers_[index];
+    }
+  }
+
+  return nullptr;
 }

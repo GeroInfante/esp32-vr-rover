@@ -2,10 +2,9 @@
 #include <WiFi.h>
 #include <WebServer.h>
 #include <WebSocketsServer.h>
-
-#include "control.h"
-#include "web_interface.h"
-#include "web_page.h"
+#include "control_deprecated.h"
+#include "web_interface_deprecated.h"
+#include "web_page_deprecated.h"
 
 namespace {
   constexpr char WIFI_SSID[] = "Auto_ESP32";
