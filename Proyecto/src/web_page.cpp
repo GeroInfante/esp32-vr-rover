@@ -317,24 +317,25 @@ const char paginaHTML[] PROGMEM = R"rawliteral(
     .key.on { transform: translateY(3px); border-color: var(--accent); border-bottom-width: 1px; color: #14170b; background: var(--accent); box-shadow: 0 2px 0 #090b09, 0 0 18px var(--accent-glow); }
     .key.on span { color: #14170b; }
 
-    /* Cámara (aún sin streaming) */
+    /* Cámara MJPEG */
     .camera-frame {
       position: relative;
       display: grid;
+      aspect-ratio: 16 / 9;
       min-height: 240px;
-      place-items: center;
-      padding: 20px;
       overflow: hidden;
       border: 1px solid var(--line-bright);
-      background: repeating-linear-gradient(135deg, #101411 0 14px, #141915 14px 28px);
+      background: #080a08;
+      place-items: center;
       text-align: center;
     }
 
-    .camera-hud { position: absolute; inset: 10px; pointer-events: none; }
+    .camera-feed { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+    .camera-hud { position: absolute; z-index: 2; inset: 10px; pointer-events: none; }
     .hud-row { display: flex; justify-content: space-between; color: var(--accent); font: 11px var(--font-mono); text-shadow: 0 1px 3px #000; }
     .hud-crosshair { position: absolute; top: 50%; left: 50%; width: 44px; height: 44px; border: 1px solid rgba(215, 237, 56, .45); border-radius: 50%; transform: translate(-50%, -50%); }
 
-    .camera-placeholder { position: relative; z-index: 2; max-width: 380px; padding: 16px; border: 1px solid var(--line); background: rgba(12, 15, 13, .85); }
+    .camera-placeholder { position: relative; z-index: 3; max-width: 380px; margin: 16px; padding: 16px; border: 1px solid var(--line); background: rgba(12, 15, 13, .92); }
     .camera-placeholder .mode-icon { width: 28px; height: 28px; }
     .camera-placeholder strong { display: block; margin: 6px 0; color: var(--accent); letter-spacing: .05em; text-transform: uppercase; }
     .camera-placeholder p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
@@ -436,14 +437,15 @@ const char paginaHTML[] PROGMEM = R"rawliteral(
 
       <div id="cameraView" class="control-view hidden">
         <div class="camera-frame">
+          <img id="cameraFeed" class="camera-feed hidden" alt="Video en vivo de la cámara del autito">
           <div class="camera-hud">
-            <div class="hud-row"><span>CAM-01 // FPV</span><span>STANDBY</span></div>
+            <div class="hud-row"><span>CAM-01 // FPV</span><span id="cameraHudStatus">STANDBY</span></div>
             <div class="hud-crosshair"></div>
           </div>
-          <div class="camera-placeholder">
+          <div id="cameraPlaceholder" class="camera-placeholder" role="status" aria-live="polite">
             <svg class="mode-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
-            <strong>Video no configurado</strong>
-            <p>El modo cámara está preparado en la interfaz, pero falta definir y conectar el módulo de cámara y su endpoint de streaming.</p>
+            <strong id="cameraState">Conectando cámara</strong>
+            <p id="cameraMessage">Esperando el stream de video.</p>
           </div>
         </div>
       </div>
@@ -473,6 +475,17 @@ const char paginaHTML[] PROGMEM = R"rawliteral(
     const instructions = document.querySelector("#instructions");
     const enableGyroscopeButton = document.querySelector("#enableGyroscope");
     const modeButtons = [...document.querySelectorAll("[data-mode]")];
+    const cameraFeed = document.querySelector("#cameraFeed");
+    const cameraPlaceholder = document.querySelector("#cameraPlaceholder");
+    const cameraState = document.querySelector("#cameraState");
+    const cameraMessage = document.querySelector("#cameraMessage");
+    const cameraHudStatus = document.querySelector("#cameraHudStatus");
+    const cameraServerUrl = `http://${window.location.hostname}:82`;
+    const cameraHealthUrl = `${cameraServerUrl}/health`;
+    const cameraStreamUrl = `${cameraServerUrl}/stream`;
+    let cameraRetryTimer = null;
+    let cameraFrameTimer = null;
+    let cameraRequestController = null;
     const wsPayload = document.querySelector("#wsPayload");
     const keyState = { forward: false, backward: false, left: false, right: false };
     const keyMap = {
@@ -558,9 +571,118 @@ const char paginaHTML[] PROGMEM = R"rawliteral(
       }
     }
 
+    function scheduleCameraRetry() {
+      if (cameraRetryTimer) clearTimeout(cameraRetryTimer);
+      cameraRetryTimer = setTimeout(() => {
+        cameraRetryTimer = null;
+        startCameraStream();
+      }, 3000);
+    }
+
+    async function startCameraStream() {
+      if (cameraRetryTimer) clearTimeout(cameraRetryTimer);
+      cameraRetryTimer = null;
+      if (cameraRequestController) cameraRequestController.abort();
+      const requestController = new AbortController();
+      cameraRequestController = requestController;
+      cameraState.textContent = "Conectando cámara";
+      cameraMessage.textContent = "Comprobando Wi-Fi y sensor de cámara.";
+      cameraHudStatus.textContent = "CONNECTING";
+      cameraPlaceholder.classList.remove("hidden");
+      cameraFeed.classList.add("hidden");
+
+      const requestTimeout = setTimeout(() => requestController.abort(), 4000);
+      try {
+        const response = await fetch(`${cameraHealthUrl}?t=${Date.now()}`, {
+          cache: "no-store",
+          signal: requestController.signal
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const health = await response.json();
+        if (currentMode !== "camera" || cameraRequestController !== requestController) return;
+
+        if (health.camera !== "ready") {
+          cameraState.textContent = "Sensor no inicializado";
+          cameraMessage.textContent = "La cámara responde, pero no inicializó el OV3660. Revisa el modelo de la placa y el pinout.";
+          cameraHudStatus.textContent = "CAM ERROR";
+          scheduleCameraRetry();
+          return;
+        }
+
+        cameraState.textContent = "Cámara conectada";
+        cameraMessage.textContent = "Esperando el primer fotograma.";
+        cameraHudStatus.textContent = "CAMERA READY";
+        cameraFeed.src = `${cameraStreamUrl}?t=${Date.now()}`;
+        if (cameraFrameTimer) clearTimeout(cameraFrameTimer);
+        cameraFrameTimer = setTimeout(() => {
+          if (currentMode !== "camera") return;
+          if (cameraFeed.naturalWidth > 0) {
+            markCameraLive();
+            return;
+          }
+          cameraFeed.removeAttribute("src");
+          cameraState.textContent = "No llegan imágenes";
+          cameraMessage.textContent = "La cámara está en la red, pero no entrega fotogramas. Revisa el sensor y su flex.";
+          cameraHudStatus.textContent = "NO VIDEO";
+          scheduleCameraRetry();
+        }, 8000);
+      } catch {
+        if (currentMode !== "camera" || cameraRequestController !== requestController) return;
+        cameraState.textContent = "Sin respuesta de cámara";
+        cameraMessage.textContent = "No responde el servidor de cámara. Comprueba la inicialización del sensor y el monitor serie.";
+        cameraHudStatus.textContent = "OFFLINE";
+        scheduleCameraRetry();
+      } finally {
+        clearTimeout(requestTimeout);
+        if (cameraRequestController === requestController) cameraRequestController = null;
+      }
+    }
+
+    function stopCameraStream() {
+      if (cameraRetryTimer) clearTimeout(cameraRetryTimer);
+      if (cameraFrameTimer) clearTimeout(cameraFrameTimer);
+      if (cameraRequestController) cameraRequestController.abort();
+      cameraRetryTimer = null;
+      cameraFrameTimer = null;
+      cameraRequestController = null;
+      cameraFeed.removeAttribute("src");
+      cameraFeed.classList.add("hidden");
+      cameraPlaceholder.classList.remove("hidden");
+      cameraState.textContent = "Cámara desconectada";
+      cameraMessage.textContent = "Selecciona Solo cámara para iniciar el video.";
+      cameraHudStatus.textContent = "STANDBY";
+    }
+
+    function markCameraLive() {
+      if (cameraFrameTimer) clearTimeout(cameraFrameTimer);
+      cameraFrameTimer = null;
+      cameraPlaceholder.classList.add("hidden");
+      cameraFeed.classList.remove("hidden");
+      cameraHudStatus.textContent = "LIVE";
+    }
+
+    cameraFeed.addEventListener("load", () => {
+      if (currentMode !== "camera") return;
+      markCameraLive();
+    });
+    cameraFeed.addEventListener("error", () => {
+      if (currentMode !== "camera") return;
+      if (cameraFrameTimer) clearTimeout(cameraFrameTimer);
+      cameraFrameTimer = null;
+      cameraFeed.removeAttribute("src");
+      cameraPlaceholder.classList.remove("hidden");
+      cameraFeed.classList.add("hidden");
+      cameraState.textContent = "Se perdió el stream";
+      cameraMessage.textContent = "Se perdió la conexión de video; se volverá a comprobar la cámara.";
+      cameraHudStatus.textContent = "RETRYING";
+      scheduleCameraRetry();
+    });
+
     function setMode(mode, stopPrevious = true) {
-      if (stopPrevious) sendNeutral(currentMode);
+      const previousMode = currentMode;
+      if (stopPrevious) sendNeutral(previousMode);
       currentMode = mode;
+      if (previousMode === "camera" && mode !== "camera") stopCameraStream();
       modeButtons.forEach((button) => {
         button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
       });
@@ -573,7 +695,8 @@ const char paginaHTML[] PROGMEM = R"rawliteral(
       enableGyroscopeButton.hidden = mode !== "gyroscope" || gyroscopeEnabled;
 
       if (mode === "camera") {
-        instructions.textContent = "Vista de cámara. El streaming requiere configurar el hardware y el endpoint.";
+        instructions.textContent = "Vista de cámara en vivo.";
+        if (!cameraFeed.hasAttribute("src")) startCameraStream();
         return;
       }
 

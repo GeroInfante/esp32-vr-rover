@@ -4,3 +4,4 @@
 
 void iniciarInterfazWeb(ControlRouter &router);
 void actualizarInterfazWeb();
+void iniciarStreamCamara();

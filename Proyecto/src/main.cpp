@@ -20,6 +20,7 @@ void setup() {
   controlRouter.registerDriver(joystickDriver);
   controlRouter.registerDriver(wasdDriver);
   iniciarInterfazWeb(controlRouter);
+  iniciarStreamCamara();
 }
 
 void loop() {
