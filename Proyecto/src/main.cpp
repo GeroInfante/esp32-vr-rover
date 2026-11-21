@@ -13,6 +13,6 @@ void setup() {
 
 void loop() {
   //actualizarInterfazWeb();
-  turn_wheels(1);
+  accelerate(1);
   update_motors();
 }
