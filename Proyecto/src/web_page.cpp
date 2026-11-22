@@ -151,7 +151,7 @@ const char paginaHTML[] PROGMEM = R"rawliteral(
     .btn-accent:hover { background: #e5f856; }
 
     /* Modos */
-    .modes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
+    .modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
 
     .mode-button {
       position: relative;
@@ -170,7 +170,6 @@ const char paginaHTML[] PROGMEM = R"rawliteral(
 
     .mode-button:nth-child(2) { animation-delay: .04s; }
     .mode-button:nth-child(3) { animation-delay: .08s; }
-    .mode-button:nth-child(4) { animation-delay: .12s; }
 
     .mode-button::after {
       position: absolute;
@@ -195,6 +194,18 @@ const char paginaHTML[] PROGMEM = R"rawliteral(
     .instructions-bar { margin-top: 14px; padding: 9px 12px; border: 1px solid #282e28; border-left: 2px solid var(--muted); background: #101411; }
     .instructions { margin: 0; font-size: 13px; line-height: 1.4; }
 
+    /* Selector de marcha (D = adelante, R = reversa) */
+    .gear-bar { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+    .gear-title { color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+    .gear-switch { display: grid; flex: 1; max-width: 280px; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--line-bright); }
+    .gear-option { display: flex; min-height: 50px; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 0; background: #151916; font: 400 26px var(--font-display); }
+    .gear-option + .gear-option { border-left: 1px solid var(--line-bright); }
+    .gear-option small { color: var(--muted); font: 700 11px var(--font-sans); letter-spacing: .06em; text-transform: uppercase; }
+    .gear-option[aria-pressed="true"][data-gear="D"] { color: #14170b; background: var(--accent); box-shadow: 0 0 18px var(--accent-glow); }
+    .gear-option[aria-pressed="true"][data-gear="R"] { color: #fff; background: var(--red); box-shadow: 0 0 18px var(--red-glow); }
+    .gear-option[aria-pressed="true"] small { color: inherit; }
+    #hudMode[data-gear="R"] { color: #fff; background: rgba(240, 82, 57, .85); }
+
     /* Vistas de control */
     .control-view { margin-top: 16px; padding-top: 16px; border-top: 1px solid #3c4435; animation: reveal .18s ease-out; transition: opacity .2s; }
 
@@ -212,7 +223,7 @@ const char paginaHTML[] PROGMEM = R"rawliteral(
     #valBeta::after, #valGamma::after { content: "°"; color: var(--muted); }
 
     /* Giroscopio: horizonte (solo visual) */
-    #enableGyroscope { margin-bottom: 4px; }
+    #enableGyroscope, #zeroGyroscope { margin-bottom: 4px; }
     .gyro-stage { display: grid; grid-template-columns: 160px 1fr; gap: 16px; align-items: center; margin-top: 10px; }
     .gyro-stage .telemetry { margin-top: 0; }
 
@@ -317,12 +328,19 @@ const char paginaHTML[] PROGMEM = R"rawliteral(
     .key.on { transform: translateY(3px); border-color: var(--accent); border-bottom-width: 1px; color: #14170b; background: var(--accent); box-shadow: 0 2px 0 #090b09, 0 0 18px var(--accent-glow); }
     .key.on span { color: #14170b; }
 
+    /* Cabina: cámara siempre visible + panel de control */
+    .cockpit { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 18px; align-items: start; }
+    .section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+    .section-head h2 { margin: 0; }
+    .btn-small { min-height: 32px; padding: 0 12px; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; }
+    .btn-small[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+
     /* Cámara MJPEG */
     .camera-frame {
       position: relative;
       display: grid;
-      aspect-ratio: 16 / 9;
-      min-height: 240px;
+      aspect-ratio: 4 / 3;
+      max-height: 72vh;
       overflow: hidden;
       border: 1px solid var(--line-bright);
       background: #080a08;
@@ -331,8 +349,9 @@ const char paginaHTML[] PROGMEM = R"rawliteral(
     }
 
     .camera-feed { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-    .camera-hud { position: absolute; z-index: 2; inset: 10px; pointer-events: none; }
+    .camera-hud { position: absolute; z-index: 2; inset: 10px; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; }
     .hud-row { display: flex; justify-content: space-between; color: var(--accent); font: 11px var(--font-mono); text-shadow: 0 1px 3px #000; }
+    .hud-row span { padding: 2px 6px; background: rgba(8, 10, 8, .55); }
     .hud-crosshair { position: absolute; top: 50%; left: 50%; width: 44px; height: 44px; border: 1px solid rgba(215, 237, 56, .45); border-radius: 50%; transform: translate(-50%, -50%); }
 
     .camera-placeholder { position: relative; z-index: 3; max-width: 380px; margin: 16px; padding: 16px; border: 1px solid var(--line); background: rgba(12, 15, 13, .92); }
@@ -361,6 +380,21 @@ const char paginaHTML[] PROGMEM = R"rawliteral(
       *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
     }
 
+    /* Pantalla ancha o móvil horizontal: cámara a la izquierda, controles a la derecha */
+    @media (min-width: 900px), (orientation: landscape) and (max-height: 560px) {
+      main { width: min(100% - 24px, 1280px); }
+      .cockpit { grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); }
+      .camera-section { position: sticky; top: 12px; }
+    }
+
+    @media (orientation: landscape) and (max-height: 560px) {
+      main { padding-top: 10px; }
+      header { display: none; }
+      .camera-frame { max-height: calc(100vh - 90px); }
+      .mode-button { min-height: 56px; }
+      .mode-description { display: none; }
+    }
+
     @media (max-width: 600px) {
       main { padding-top: 16px; }
       header { align-items: flex-start; flex-direction: column; }
@@ -381,6 +415,27 @@ const char paginaHTML[] PROGMEM = R"rawliteral(
       <div id="status" class="status" data-state="disconnected" role="status">Desconectado</div>
     </header>
 
+    <div class="cockpit">
+    <section class="camera-section" aria-labelledby="cameraTitle">
+      <div class="section-head">
+        <h2 id="cameraTitle">Cámara</h2>
+        <button id="toggleCamera" class="btn-small" type="button" aria-pressed="false">Pausar video</button>
+      </div>
+      <div class="camera-frame">
+        <img id="cameraFeed" class="camera-feed hidden" alt="Video en vivo de la cámara del autito">
+        <div class="camera-hud">
+          <div class="hud-row"><span>CAM-01 // FPV</span><span id="cameraHudStatus">STANDBY</span></div>
+          <div class="hud-crosshair"></div>
+          <div class="hud-row"><span id="hudMode">GIROSCOPIO</span><span id="hudTelemetry">TRAC +0% · DIR +0%</span></div>
+        </div>
+        <div id="cameraPlaceholder" class="camera-placeholder" role="status" aria-live="polite">
+          <svg class="mode-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+          <strong id="cameraState">Conectando cámara</strong>
+          <p id="cameraMessage">Esperando el stream de video.</p>
+        </div>
+      </div>
+    </section>
+
     <section aria-labelledby="modeTitle">
       <h2 id="modeTitle">Selecciona tu manejo</h2>
       <div class="modes" role="group" aria-label="Modo de control">
@@ -396,16 +451,21 @@ const char paginaHTML[] PROGMEM = R"rawliteral(
           <svg class="mode-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="3" width="6" height="6" rx="1"/><rect x="3" y="13" width="6" height="6" rx="1"/><rect x="9" y="13" width="6" height="6" rx="1"/><rect x="15" y="13" width="6" height="6" rx="1"/></svg>
           <span class="mode-title">WASD</span><span class="mode-description">Teclas W, A, S, D</span>
         </button>
-        <button class="mode-button" type="button" data-mode="camera" aria-pressed="false">
-          <svg class="mode-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
-          <span class="mode-title">Solo cámara</span><span class="mode-description">Sin control de marcha</span>
-        </button>
       </div>
 
       <div class="instructions-bar"><p id="instructions" class="instructions" role="status">Conéctate y activa el sensor para comenzar.</p></div>
 
+      <div class="gear-bar">
+        <span class="gear-title">Marcha</span>
+        <div class="gear-switch" role="group" aria-label="Marcha">
+          <button class="gear-option" type="button" data-gear="D" aria-pressed="true">D <small>Adelante</small></button>
+          <button class="gear-option" type="button" data-gear="R" aria-pressed="false">R <small>Reversa</small></button>
+        </div>
+      </div>
+
       <div id="gyroView" class="control-view">
         <button id="enableGyroscope" class="btn-accent" type="button">Activar giroscopio</button>
+        <button id="zeroGyroscope" class="btn-accent" type="button" hidden>Fijar cero</button>
         <div class="gyro-stage">
           <div class="horizon-dial" aria-hidden="true"><div id="horizonBubble" class="horizon-bubble"></div></div>
           <div class="telemetry" aria-live="polite">
@@ -430,23 +490,8 @@ const char paginaHTML[] PROGMEM = R"rawliteral(
         <div class="keypad" aria-label="Teclas W A S D">
           <div class="empty"></div><div class="key" data-dir="forward"><kbd>W</kbd><span>Adelante</span></div><div class="empty"></div>
           <div class="key" data-dir="left"><kbd>A</kbd><span>Izq.</span></div>
-          <div class="key" data-dir="backward"><kbd>S</kbd><span>Atrás</span></div>
+          <div class="key" data-dir="backward"><kbd>S</kbd><span>Freno</span></div>
           <div class="key" data-dir="right"><kbd>D</kbd><span>Der.</span></div>
-        </div>
-      </div>
-
-      <div id="cameraView" class="control-view hidden">
-        <div class="camera-frame">
-          <img id="cameraFeed" class="camera-feed hidden" alt="Video en vivo de la cámara del autito">
-          <div class="camera-hud">
-            <div class="hud-row"><span>CAM-01 // FPV</span><span id="cameraHudStatus">STANDBY</span></div>
-            <div class="hud-crosshair"></div>
-          </div>
-          <div id="cameraPlaceholder" class="camera-placeholder" role="status" aria-live="polite">
-            <svg class="mode-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
-            <strong id="cameraState">Conectando cámara</strong>
-            <p id="cameraMessage">Esperando el stream de video.</p>
-          </div>
         </div>
       </div>
 
@@ -468,12 +513,14 @@ const char paginaHTML[] PROGMEM = R"rawliteral(
         <code id="wsPayload" class="ws-payload">—</code>
       </div>
     </section>
+    </div>
   </main>
 
   <script>
     const statusElement = document.querySelector("#status");
     const instructions = document.querySelector("#instructions");
     const enableGyroscopeButton = document.querySelector("#enableGyroscope");
+    const zeroGyroscopeButton = document.querySelector("#zeroGyroscope");
     const modeButtons = [...document.querySelectorAll("[data-mode]")];
     const cameraFeed = document.querySelector("#cameraFeed");
     const cameraPlaceholder = document.querySelector("#cameraPlaceholder");
@@ -486,6 +533,11 @@ const char paginaHTML[] PROGMEM = R"rawliteral(
     let cameraRetryTimer = null;
     let cameraFrameTimer = null;
     let cameraRequestController = null;
+    let cameraEnabled = true;
+    const toggleCameraButton = document.querySelector("#toggleCamera");
+    const hudMode = document.querySelector("#hudMode");
+    const hudTelemetry = document.querySelector("#hudTelemetry");
+    const MODE_LABELS = { gyroscope: "GIROSCOPIO", joystick: "JOYSTICK", wasd: "WASD" };
     const wsPayload = document.querySelector("#wsPayload");
     const keyState = { forward: false, backward: false, left: false, right: false };
     const keyMap = {
@@ -498,7 +550,11 @@ const char paginaHTML[] PROGMEM = R"rawliteral(
     let joystickActive = false;
     let lastJoystickSend = 0;
     let lastGyroscopeSend = 0;
+    let gyroZero = null;          // posición de referencia { beta, gamma }; null = se toma de la próxima lectura
+    let lastOrientation = null;   // última lectura cruda del sensor
     let reconnectTimer = null;
+    let reverseGear = false;
+    const gearButtons = [...document.querySelectorAll("[data-gear]")];
 
     function setStatus(text, state) {
       statusElement.textContent = text;
@@ -512,6 +568,7 @@ const char paginaHTML[] PROGMEM = R"rawliteral(
     const barDrive = document.querySelector("#barDrive");
     const barSteer = document.querySelector("#barSteer");
     const horizonBubble = document.querySelector("#horizonBubble");
+    const wrapAngle = (a) => ((a + 180) % 360 + 360) % 360 - 180;
     const clamp = (v) => Math.max(-1, Math.min(1, Number.isFinite(v) ? v : 0));
 
     function setBar(bar, value) {
@@ -525,9 +582,14 @@ const char paginaHTML[] PROGMEM = R"rawliteral(
       bar.setAttribute("aria-valuenow", pct);
     }
 
+    // forward es la entrada del control: positivo = acelerador, negativo = freno.
+    // La barra muestra el movimiento real: en R acelerar es ir hacia atrás y frenar es 0.
     function updateBars(forward, side) {
+      forward = forward > 0 ? (reverseGear ? -forward : forward) : 0;
       setBar(barDrive, forward);
       setBar(barSteer, side);
+      const pct = (v) => (v < 0 ? "" : "+") + Math.round(clamp(v) * 100) + "%";
+      hudTelemetry.textContent = `TRAC ${pct(forward)} · DIR ${pct(side)}`;
     }
 
     function showGyro(beta, gamma) {
@@ -580,6 +642,7 @@ const char paginaHTML[] PROGMEM = R"rawliteral(
     }
 
     async function startCameraStream() {
+      if (!cameraEnabled) return;
       if (cameraRetryTimer) clearTimeout(cameraRetryTimer);
       cameraRetryTimer = null;
       if (cameraRequestController) cameraRequestController.abort();
@@ -599,7 +662,7 @@ const char paginaHTML[] PROGMEM = R"rawliteral(
         });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const health = await response.json();
-        if (currentMode !== "camera" || cameraRequestController !== requestController) return;
+        if (!cameraEnabled || cameraRequestController !== requestController) return;
 
         if (health.camera !== "ready") {
           cameraState.textContent = "Sensor no inicializado";
@@ -615,7 +678,7 @@ const char paginaHTML[] PROGMEM = R"rawliteral(
         cameraFeed.src = `${cameraStreamUrl}?t=${Date.now()}`;
         if (cameraFrameTimer) clearTimeout(cameraFrameTimer);
         cameraFrameTimer = setTimeout(() => {
-          if (currentMode !== "camera") return;
+          if (!cameraEnabled) return;
           if (cameraFeed.naturalWidth > 0) {
             markCameraLive();
             return;
@@ -627,7 +690,7 @@ const char paginaHTML[] PROGMEM = R"rawliteral(
           scheduleCameraRetry();
         }, 8000);
       } catch {
-        if (currentMode !== "camera" || cameraRequestController !== requestController) return;
+        if (!cameraEnabled || cameraRequestController !== requestController) return;
         cameraState.textContent = "Sin respuesta de cámara";
         cameraMessage.textContent = "No responde el servidor de cámara. Comprueba la inicialización del sensor y el monitor serie.";
         cameraHudStatus.textContent = "OFFLINE";
@@ -648,9 +711,9 @@ const char paginaHTML[] PROGMEM = R"rawliteral(
       cameraFeed.removeAttribute("src");
       cameraFeed.classList.add("hidden");
       cameraPlaceholder.classList.remove("hidden");
-      cameraState.textContent = "Cámara desconectada";
-      cameraMessage.textContent = "Selecciona Solo cámara para iniciar el video.";
-      cameraHudStatus.textContent = "STANDBY";
+      cameraState.textContent = "Video pausado";
+      cameraMessage.textContent = "Toca Reanudar video para volver a verlo. El control sigue activo.";
+      cameraHudStatus.textContent = "PAUSED";
     }
 
     function markCameraLive() {
@@ -662,11 +725,11 @@ const char paginaHTML[] PROGMEM = R"rawliteral(
     }
 
     cameraFeed.addEventListener("load", () => {
-      if (currentMode !== "camera") return;
+      if (!cameraEnabled) return;
       markCameraLive();
     });
     cameraFeed.addEventListener("error", () => {
-      if (currentMode !== "camera") return;
+      if (!cameraEnabled) return;
       if (cameraFrameTimer) clearTimeout(cameraFrameTimer);
       cameraFrameTimer = null;
       cameraFeed.removeAttribute("src");
@@ -682,7 +745,7 @@ const char paginaHTML[] PROGMEM = R"rawliteral(
       const previousMode = currentMode;
       if (stopPrevious) sendNeutral(previousMode);
       currentMode = mode;
-      if (previousMode === "camera" && mode !== "camera") stopCameraStream();
+      renderGear();
       modeButtons.forEach((button) => {
         button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
       });
@@ -690,21 +753,38 @@ const char paginaHTML[] PROGMEM = R"rawliteral(
       document.querySelector("#gyroView").classList.toggle("hidden", mode !== "gyroscope");
       document.querySelector("#joystickView").classList.toggle("hidden", mode !== "joystick");
       document.querySelector("#wasdView").classList.toggle("hidden", mode !== "wasd");
-      document.querySelector("#cameraView").classList.toggle("hidden", mode !== "camera");
-      document.querySelector("#bars").classList.toggle("hidden", mode === "camera");
       enableGyroscopeButton.hidden = mode !== "gyroscope" || gyroscopeEnabled;
-
-      if (mode === "camera") {
-        instructions.textContent = "Vista de cámara en vivo.";
-        if (!cameraFeed.hasAttribute("src")) startCameraStream();
-        return;
-      }
+      zeroGyroscopeButton.hidden = mode !== "gyroscope" || !gyroscopeEnabled;
 
       send({ type: "select", driver: mode });
       if (mode === "joystick") instructions.textContent = "Arrastra el control. Al soltarlo, el auto vuelve a neutro.";
-      else if (mode === "wasd") instructions.textContent = "Usa W, A, S y D para dirigir.";
+      else if (mode === "wasd") instructions.textContent = "Usa W, A, S y D para dirigir. R cambia la marcha.";
       else instructions.textContent = gyroscopeEnabled ? "Giroscopio activo." : "Activa el sensor para comenzar.";
     }
+
+    /* ---- Marcha ---- */
+    function renderGear() {
+      const gear = reverseGear ? "R" : "D";
+      gearButtons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.gear === gear)));
+      hudMode.textContent = `${gear} · ${MODE_LABELS[currentMode] || currentMode.toUpperCase()}`;
+      hudMode.dataset.gear = gear;
+    }
+
+    function sendGear() {
+      send({ type: "control", data: { gear: reverseGear ? "R" : "D" } });
+    }
+
+    function setGear(reverse) {
+      if (reverse === reverseGear) return;
+      sendNeutral(currentMode); // detener antes de cambiar el sentido
+      reverseGear = reverse;
+      sendGear();
+      renderGear();
+    }
+
+    gearButtons.forEach((button) => {
+      button.addEventListener("click", () => setGear(button.dataset.gear === "R"));
+    });
 
     function connect() {
       if (reconnectTimer) clearTimeout(reconnectTimer);
@@ -717,7 +797,8 @@ const char paginaHTML[] PROGMEM = R"rawliteral(
         if (socket !== connection) return;
         setStatus("Conectado", "connected");
         setMode(currentMode, false);
-        if (currentMode !== "camera") sendNeutral(currentMode);
+        sendNeutral(currentMode);
+        sendGear(); // la placa queda en la misma marcha que muestra la página
       });
       connection.addEventListener("close", () => {
         if (socket !== connection) return;
@@ -788,6 +869,11 @@ const char paginaHTML[] PROGMEM = R"rawliteral(
 
     document.addEventListener("keydown", (event) => {
       if (currentMode !== "wasd") return;
+      if (event.key.toLowerCase() === "r") {
+        event.preventDefault();
+        if (!event.repeat) setGear(!reverseGear);
+        return;
+      }
       const direction = getKeyDirection(event);
       if (!direction) return;
       event.preventDefault();
@@ -833,18 +919,41 @@ const char paginaHTML[] PROGMEM = R"rawliteral(
       }
 
       gyroscopeEnabled = true;
+      gyroZero = null; // la primera lectura queda como cero
       enableGyroscopeButton.hidden = true;
-      instructions.textContent = "Giroscopio activo. Mueve el dispositivo para enviar datos.";
+      zeroGyroscopeButton.hidden = false;
+      instructions.textContent = "Giroscopio activo. La posición actual es el cero; usa \"Fijar cero\" para recalibrar.";
     });
 
+    zeroGyroscopeButton.addEventListener("click", () => {
+      gyroZero = lastOrientation ? { ...lastOrientation } : null;
+      sendNeutral("gyroscope");
+      instructions.textContent = "Cero fijado en la posición actual.";
+    });
+
+    toggleCameraButton.addEventListener("click", () => {
+      cameraEnabled = !cameraEnabled;
+      toggleCameraButton.textContent = cameraEnabled ? "Pausar video" : "Reanudar video";
+      toggleCameraButton.setAttribute("aria-pressed", String(!cameraEnabled));
+      if (cameraEnabled) startCameraStream();
+      else stopCameraStream();
+    });
+
+    renderGear();
     connect();
+    startCameraStream();
 
     window.addEventListener("deviceorientation", (event) => {
       if (!gyroscopeEnabled || currentMode !== "gyroscope" || event.beta === null || event.gamma === null) return;
       const now = Date.now();
+      lastOrientation = { beta: event.beta, gamma: event.gamma };
+      if (!gyroZero) gyroZero = { ...lastOrientation };
       if (now - lastGyroscopeSend < 80) return;
-      showGyro(event.beta, event.gamma);
-      send({ type: "control", data: { beta: event.beta, gamma: event.gamma } });
+      // Ángulos relativos al cero; beta se lleva a [-180, 180) para evitar saltos
+      const beta = wrapAngle(event.beta - gyroZero.beta);
+      const gamma = event.gamma - gyroZero.gamma;
+      showGyro(beta, gamma);
+      send({ type: "control", data: { beta, gamma } });
       lastGyroscopeSend = now;
     });
   </script>

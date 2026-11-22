@@ -7,6 +7,14 @@
 #include "web_control_interface.h"
 #include "driver_car.h"
 
+// GPIO16 (PWM del motor izquierdo) es tambien el CS de la PSRAM de la ESP32-CAM.
+// Cuando car_init() toma ese pin, la PSRAM deja de responder y cualquier malloc
+// que caiga ahi lee basura y reinicia la placa. Al fallar este test, el core de
+// Arduino no agrega la PSRAM al heap y toda la memoria sale de la RAM interna.
+extern "C" bool testSPIRAM(void) {
+  return false;
+}
+
 namespace {
 DriverCarActions carActions;
 GyroscopeDriver gyroscopeDriver(carActions);
@@ -22,12 +30,10 @@ void setup() {
   controlRouter.registerDriver(wasdDriver);
   iniciarInterfazWeb(controlRouter);
   iniciarStreamCamara();
-  // car_init();
+  car_init();
 }
 
 void loop() {
   actualizarInterfazWeb();
-  // accelerate(1);
-  // update_motors();
-
+  update_motors();
 }

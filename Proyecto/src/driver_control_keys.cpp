@@ -7,6 +7,10 @@ const char *KeysDriver::id() const {
 }
 
 bool KeysDriver::process(const JsonVariantConst &data) {
+	if (data["gear"].is<const char *>()) {
+		return processGearCommand(data, actions_);
+	}
+
 	if (!data.is<JsonObjectConst>() || !data["forward"].is<bool>() ||
 			!data["backward"].is<bool>() || !data["left"].is<bool>() ||
 			!data["right"].is<bool>()) {

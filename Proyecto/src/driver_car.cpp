@@ -69,40 +69,33 @@ void turn_wheels(float angle)
 
 void update_motors()
 {
-    if(abs(signed_pwm_turn_wheels) > 0)
+    if (pwm_accelerate == 0)
     {
-        int turn_pwm = abs(signed_pwm_turn_wheels);
+        // Detener sin borrar el estado de direccion
+        set_values_driver_right(0, LOW, LOW);
+        set_values_driver_left(0, LOW, LOW);
+        return;
+    }
 
-        if(signed_pwm_turn_wheels > 0)
-        {
-            // Giro a la derecha: lado derecho reducido, lado izquierdo completo
-            set_values_driver_right((int)(turn_pwm * turn_wheels_factor), HIGH, LOW);
-            set_values_driver_left(turn_pwm, HIGH, LOW);
-        }
-        else
-        {
-            // Giro a la izquierda: lado izquierdo reducido, lado derecho completo
-            set_values_driver_right(turn_pwm, HIGH, LOW);
-            set_values_driver_left((int)(turn_pwm * turn_wheels_factor), HIGH, LOW);
-        }
-    }
-    else if(pwm_accelerate > 0)
+    // Giro diferencial: la rueda interior baja hasta turn_wheels_factor * pwm_accelerate
+    const float turn = abs(signed_pwm_turn_wheels) / 255.0f;
+    const int inner = (int)(pwm_accelerate * (1.0f - turn * (1.0f - turn_wheels_factor)));
+
+    int pwm_right = pwm_accelerate;
+    int pwm_left = pwm_accelerate;
+    if (signed_pwm_turn_wheels > 0)
     {
-        if(current_direction == FORWARD)
-        {
-            set_values_driver_right(pwm_accelerate, HIGH, LOW);
-            set_values_driver_left(pwm_accelerate, HIGH, LOW);
-        }
-        else
-        {
-            set_values_driver_right(pwm_accelerate, LOW, HIGH);
-            set_values_driver_left(pwm_accelerate, LOW, HIGH);
-        }
+        pwm_right = inner; // Giro a la derecha: lado derecho reducido
     }
-    else
+    else if (signed_pwm_turn_wheels < 0)
     {
-        brake();
+        pwm_left = inner; // Giro a la izquierda: lado izquierdo reducido
     }
+
+    const bool in1 = (current_direction == FORWARD) ? HIGH : LOW;
+    const bool in2 = !in1;
+    set_values_driver_right(pwm_right, in1, in2);
+    set_values_driver_left(pwm_left, in1, in2);
 }
 
 void set_values_driver_right(int pwm, bool pin1, bool pin2)

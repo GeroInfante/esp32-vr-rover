@@ -4,6 +4,7 @@
 #include <WiFi.h>
 #include <esp_camera.h>
 #include <esp_http_server.h>
+#include <lwip/sockets.h>
 
 namespace {
 constexpr uint16_t cameraHttpPort = 82;
@@ -41,6 +42,15 @@ esp_err_t streamHandler(httpd_req_t *request) {
   httpd_resp_set_type(request, contentType);
   httpd_resp_set_hdr(request, "Cache-Control", "no-store");
 
+  // Sin Nagle: cada fotograma sale apenas se envia, sin esperar el ACK del anterior.
+  const int socket = httpd_req_to_sockfd(request);
+  const int noDelay = 1;
+  setsockopt(socket, IPPROTO_TCP, TCP_NODELAY, &noDelay, sizeof(noDelay));
+
+  bool firstFrame = true;
+  uint32_t frameCount = 0;
+  uint32_t statsStart = millis();
+
   while (true) {
     camera_fb_t *frame = esp_camera_fb_get();
     if (frame == nullptr) {
@@ -48,11 +58,15 @@ esp_err_t streamHandler(httpd_req_t *request) {
       return ESP_FAIL;
     }
 
-    char partHeader[96];
+    // El "\r\n" que cierra el fotograma anterior va junto con este encabezado:
+    // dos envios por fotograma en lugar de tres.
+    char partHeader[100];
     const int headerLength = snprintf(
         partHeader, sizeof(partHeader),
-        "--%s\r\nContent-Type: image/jpeg\r\nContent-Length: %u\r\n\r\n",
-        multipartBoundary, static_cast<unsigned int>(frame->len));
+        "%s--%s\r\nContent-Type: image/jpeg\r\nContent-Length: %u\r\n\r\n",
+        firstFrame ? "" : "\r\n", multipartBoundary,
+        static_cast<unsigned int>(frame->len));
+    firstFrame = false;
 
     esp_err_t result = httpd_resp_send_chunk(request, partHeader, headerLength);
     if (result == ESP_OK) {
@@ -60,11 +74,19 @@ esp_err_t streamHandler(httpd_req_t *request) {
                                      reinterpret_cast<const char *>(frame->buf),
                                      frame->len);
     }
-    if (result == ESP_OK) {
-      result = httpd_resp_send_chunk(request, "\r\n", 2);
-    }
+    const size_t frameLength = frame->len;
     esp_camera_fb_return(frame);
     if (result != ESP_OK) break;
+
+    ++frameCount;
+    const uint32_t elapsed = millis() - statsStart;
+    if (elapsed >= 5000) {
+      Serial.printf("[Camera] %.1f fps | ultimo frame %u bytes\n",
+                    frameCount * 1000.0f / elapsed,
+                    static_cast<unsigned int>(frameLength));
+      frameCount = 0;
+      statsStart = millis();
+    }
   }
 
   return ESP_OK;
@@ -84,8 +106,10 @@ esp_err_t healthHandler(httpd_req_t *request) {
 
 bool initializeCamera() {
   camera_config_t config = {};
-  config.ledc_channel = LEDC_CHANNEL_0;
-  config.ledc_timer = LEDC_TIMER_0;
+  // Canal/timer 0 los toma analogWrite() para el primer motor; la camara usa
+  // otros para que el PWM de los motores no le cambie el reloj XCLK.
+  config.ledc_channel = LEDC_CHANNEL_7;
+  config.ledc_timer = LEDC_TIMER_3;
   config.pin_d0 = cameraPinY2;
   config.pin_d1 = cameraPinY3;
   config.pin_d2 = cameraPinY4;
@@ -104,13 +128,24 @@ bool initializeCamera() {
   config.pin_reset = cameraPinReset;
   config.xclk_freq_hz = 20000000;
   config.pixel_format = PIXFORMAT_JPEG;
-  config.frame_size = FRAMESIZE_VGA;
-  config.jpeg_quality = 12;
-  config.fb_count = psramFound() ? 2 : 1;
+  // Sin PSRAM (ver main.cpp) el frame vive en la RAM interna: resolucion menor.
+  config.frame_size = psramFound() ? FRAMESIZE_VGA : FRAMESIZE_QVGA;
+  // 0-63, mayor numero = menos calidad y fotogramas mas livianos para el Wi-Fi.
+  config.jpeg_quality = 15;
+  // Dos buffers: la camara captura el proximo fotograma mientras se envia el actual.
+  config.fb_count = 2;
   config.fb_location = psramFound() ? CAMERA_FB_IN_PSRAM : CAMERA_FB_IN_DRAM;
   config.grab_mode = CAMERA_GRAB_LATEST;
 
-  const esp_err_t result = esp_camera_init(&config);
+  esp_err_t result = esp_camera_init(&config);
+  if (result != ESP_OK) {
+    // Si no alcanza la RAM interna para dos buffers, se vuelve a uno solo.
+    Serial.printf("[Camera] Init con 2 buffers fallo (0x%x), reintento con 1\n", result);
+    esp_camera_deinit();
+    config.fb_count = 1;
+    config.grab_mode = CAMERA_GRAB_WHEN_EMPTY;
+    result = esp_camera_init(&config);
+  }
   if (result != ESP_OK) {
     Serial.printf("[Camera] Initialization failed: 0x%x\n", result);
     return false;
@@ -120,7 +155,8 @@ bool initializeCamera() {
   if (sensor != nullptr) {
     Serial.printf("[Camera] Sensor PID: 0x%04x\n", sensor->id.PID);
   }
-  Serial.println("[Camera] Initialized at VGA JPEG");
+  Serial.printf("[Camera] Initialized at %s JPEG, %u buffer(s)\n",
+                psramFound() ? "VGA" : "QVGA", static_cast<unsigned int>(config.fb_count));
   return true;
 }
 

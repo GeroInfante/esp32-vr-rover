@@ -8,6 +8,10 @@ const char *JoystickDriver::id() const {
 }
 
 bool JoystickDriver::process(const JsonVariantConst &data) {
+  if (data["gear"].is<const char *>()) {
+    return processGearCommand(data, actions_);
+  }
+
   if (!data.is<JsonObjectConst>() ||
       !(data["x"].is<float>() || data["x"].is<int>()) ||
       !(data["y"].is<float>() || data["y"].is<int>())) {

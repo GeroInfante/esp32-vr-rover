@@ -39,6 +39,10 @@ void iniciarInterfazWeb(ControlRouter &router) {
   controlRouter = &router;
   WiFi.mode(WIFI_AP);
   WiFi.softAP(accessPointName, accessPointPassword);
+  // Video mas estable: sin ahorro de energia y canal de 20 MHz, que sufre
+  // menos interferencia que el de 40 MHz en la banda de 2.4 GHz.
+  WiFi.setSleep(false);
+  WiFi.softAPbandwidth(WIFI_BW_HT20);
   Serial.printf("[WiFi] AP iniciado: %s (IP: %s)\n", accessPointName, WiFi.softAPIP().toString().c_str());
   httpServer.on("/", HTTP_GET, []() {
     httpServer.send_P(200, "text/html", paginaHTML);
