@@ -4,6 +4,7 @@
 #include "driver_control_giroscope.h"
 #include "driver_control_joystick.h"
 #include "driver_control_keys.h"
+#include "driver_control_unity.h"
 #include "web_control_interface.h"
 #include "driver_car.h"
 
@@ -20,6 +21,7 @@ DriverCarActions carActions;
 GyroscopeDriver gyroscopeDriver(carActions);
 JoystickDriver joystickDriver(carActions);
 KeysDriver wasdDriver(carActions);
+UnityDriver unityDriver(carActions);
 ControlRouter controlRouter;
 } // namespace
 
@@ -28,6 +30,7 @@ void setup() {
   controlRouter.registerDriver(gyroscopeDriver);
   controlRouter.registerDriver(joystickDriver);
   controlRouter.registerDriver(wasdDriver);
+  controlRouter.registerDriver(unityDriver);
   iniciarInterfazWeb(controlRouter);
   iniciarStreamCamara();
   car_init();
