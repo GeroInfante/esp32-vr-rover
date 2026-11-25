@@ -4,14 +4,14 @@
 
 // DRIVER DE MOTOR ÚNICO (puente H)
 // Motor derecho: ambos motores delanteros/traseros conectados en paralelo
-const int PIN_IN1_RIGHT = 12;
-const int PIN_IN2_RIGHT = 13;
-const int PIN_PWM_RIGHT = 14;
+const int PIN_IN1_RIGHT = 25;
+const int PIN_IN2_RIGHT = 26;
+const int PIN_PWM_RIGHT = 27;
 
 // Motor izquierdo: ambos motores delanteros/traseros conectados en paralelo
-const int PIN_IN1_LEFT = 15;
-const int PIN_IN2_LEFT = 2;
-const int PIN_PWM_LEFT = 18;
+const int PIN_IN1_LEFT = 32;
+const int PIN_IN2_LEFT = 33;
+const int PIN_PWM_LEFT = 23;
 
 
 static int signed_pwm_turn_wheels = 0;

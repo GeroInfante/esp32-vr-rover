@@ -45,6 +45,10 @@ bool ControlRouter::handleFrame(const uint8_t *frame, size_t length) {
   return selectedDriver_->process(document["data"].as<JsonVariantConst>());
 }
 
+void ControlRouter::resetSelection() {
+  selectedDriver_ = nullptr;
+}
+
 ControlDriver *ControlRouter::findDriver(const char *id) const {
   if (id == nullptr || id[0] == '\0') {
     return nullptr;

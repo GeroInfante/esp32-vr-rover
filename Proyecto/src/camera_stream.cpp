@@ -106,8 +106,7 @@ esp_err_t healthHandler(httpd_req_t *request) {
 
 bool initializeCamera() {
   camera_config_t config = {};
-  // Canal/timer 0 los toma analogWrite() para el primer motor; la camara usa
-  // otros para que el PWM de los motores no le cambie el reloj XCLK.
+  // La camara usa canales dedicados; el control de motores corre en otra placa.
   config.ledc_channel = LEDC_CHANNEL_7;
   config.ledc_timer = LEDC_TIMER_3;
   config.pin_d0 = cameraPinY2;
@@ -128,7 +127,7 @@ bool initializeCamera() {
   config.pin_reset = cameraPinReset;
   config.xclk_freq_hz = 20000000;
   config.pixel_format = PIXFORMAT_JPEG;
-  // Sin PSRAM (ver main.cpp) el frame vive en la RAM interna: resolucion menor.
+  // Con PSRAM disponible se pueden mantener dos buffers de mayor resolucion.
   config.frame_size = psramFound() ? FRAMESIZE_VGA : FRAMESIZE_QVGA;
   // 0-63, mayor numero = menos calidad y fotogramas mas livianos para el Wi-Fi.
   config.jpeg_quality = 15;

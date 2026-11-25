@@ -1,7 +1,5 @@
 #pragma once
 
-#include "control.h"
-
-void iniciarInterfazWeb(ControlRouter &router);
+void iniciarInterfazWeb();
 void actualizarInterfazWeb();
 void iniciarStreamCamara();

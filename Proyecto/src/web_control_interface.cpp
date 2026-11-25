@@ -10,24 +10,59 @@ namespace {
 constexpr char accessPointName[] = "Proyecto-Autito";
 constexpr char accessPointPassword[] = "autito1234";
 constexpr uint16_t webSocketPort = 81;
+constexpr size_t maxControlFrameSize = 512;
+constexpr uint32_t heartbeatIntervalMs = 200;
 
 WebServer httpServer(80);
 WebSocketsServer webSocketServer(webSocketPort);
-ControlRouter *controlRouter = nullptr;
+bool connectedClients[256] = {};
+uint32_t lastHeartbeatMs = 0;
+
+bool hasConnectedClients() {
+  for (const bool connected : connectedClients) {
+    if (connected) return true;
+  }
+  return false;
+}
+
+void sendHeartbeat() {
+  Serial1.write("!\n", 2);
+  lastHeartbeatMs = millis();
+}
 
 void handleWebSocketEvent(uint8_t clientId, WStype_t eventType,
                           uint8_t *payload, size_t length) {
   switch (eventType) {
     case WStype_CONNECTED:
+      connectedClients[clientId] = true;
+      sendHeartbeat();
       Serial.printf("[WebSocket] Cliente #%u conectado\n", clientId);
       break;
     case WStype_DISCONNECTED:
+      connectedClients[clientId] = false;
       Serial.printf("[WebSocket] Cliente #%u desconectado\n", clientId);
+      if (!hasConnectedClients()) {
+        Serial1.write("!STOP\n", 6);
+      }
       break;
     case WStype_TEXT:
-      if (controlRouter != nullptr) {
-        controlRouter->handleFrame(payload, length);
+      if (length == 0 || length > maxControlFrameSize) {
+        Serial.printf("[UART] Trama rechazada por longitud: %u\n",
+                      static_cast<unsigned int>(length));
+        break;
       }
+
+      // El formato JSON actual (JSON.stringify) no contiene saltos de linea
+      // literales. Se rechazan para preservar el encuadre UART por linea.
+      for (size_t index = 0; index < length; ++index) {
+        if (payload[index] == '\n' || payload[index] == '\r') {
+          Serial.println("[UART] Trama rechazada: contiene CR/LF literal");
+          return;
+        }
+      }
+
+      Serial1.write(payload, length);
+      Serial1.write('\n');
       break;
     default:
       break;
@@ -35,8 +70,7 @@ void handleWebSocketEvent(uint8_t clientId, WStype_t eventType,
 }
 } // namespace
 
-void iniciarInterfazWeb(ControlRouter &router) {
-  controlRouter = &router;
+void iniciarInterfazWeb() {
   WiFi.mode(WIFI_AP);
   WiFi.softAP(accessPointName, accessPointPassword);
   // Video mas estable: sin ahorro de energia y canal de 20 MHz, que sufre
@@ -58,4 +92,8 @@ void iniciarInterfazWeb(ControlRouter &router) {
 void actualizarInterfazWeb() {
   httpServer.handleClient();
   webSocketServer.loop();
+
+  if (hasConnectedClients() && millis() - lastHeartbeatMs >= heartbeatIntervalMs) {
+    sendHeartbeat();
+  }
 }

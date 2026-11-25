@@ -19,6 +19,7 @@ public:
 
 	bool registerDriver(ControlDriver &driver);
 	bool handleFrame(const uint8_t *frame, size_t length);
+	void resetSelection();
 
 private:
 	ControlDriver *findDriver(const char *id) const;

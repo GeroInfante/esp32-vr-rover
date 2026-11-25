@@ -1,6 +1,6 @@
 # Cámara ESP32-CAM
 
-La AI Thinker ESP32-CAM es la única placa del proyecto. El firmware raíz crea el AP y sirve la interfaz de control; la cámara y el stream MJPEG se ejecutan en esa misma placa.
+El proyecto usa dos placas. La ESP32-CAM DFR0602 crea el AP, sirve la interfaz web y el stream MJPEG, y reenvía las tramas JSON recibidas por WebSocket. Una ESP32 DevKit V1 ejecuta `ControlRouter`, los drivers de control y el driver del puente H. La microSD de la CAM no se utiliza; GPIO13 queda reservado para UART1 TX.
 
 ## Confirmar la placa antes de flashear
 
@@ -15,6 +15,28 @@ El pinout incluido asume una **placa host AI Thinker ESP32-CAM**:
 El pinout de `src/camera_stream.cpp` es el de AI Thinker. Si la placa host es otra variante, hay que ajustar esas constantes.
 
 Usa una fuente estable de 5 V con capacidad suficiente para los picos de la cámara y el Wi-Fi. Para programar, el adaptador USB-serial debe usar lógica UART de 3.3 V y compartir GND con la placa. En una AI Thinker sin base de programación, GPIO0 debe conectarse a GND durante la carga y desconectarse para iniciar el stream.
+
+## Cableado UART y motores
+
+El enlace CAM→DevKit es unidireccional a 115200 baudios, con una trama por línea (`JSON` + `LF`):
+
+| ESP32-CAM DFR0602 | ESP32 DevKit V1 | Función |
+| --- | --- | --- |
+| GPIO13 / TX1 | GPIO16 / RX2 | JSON y heartbeat desde la CAM |
+| GND | GND | Referencia común |
+
+No conectar el TX del DevKit. No se usa GPIO1/TX0 de la CAM, por lo que su puerto USB-serial queda disponible para depuración. No montar ni inicializar una tarjeta microSD mientras GPIO13 se use para UART.
+
+Pines iniciales del puente H en la ESP32 DevKit V1:
+
+| Señal | GPIO DevKit |
+| --- | ---: |
+| Motor derecho IN1 / IN2 / PWM | 25 / 26 / 27 |
+| Motor izquierdo IN1 / IN2 / PWM | 32 / 33 / 23 |
+
+Alimenta los motores desde la fuente apropiada a través del puente H, no desde 3V3 de la placa. Comparte GND de la fuente, el puente H y ambas ESP32. Verifica los GPIO de la revisión física de la DevKit antes de conectar motores.
+
+La CAM envía `!` como heartbeat cada 200 ms mientras haya al menos un cliente WebSocket conectado y `!STOP` al desconectarse el último. Si el controlador no recibe heartbeat durante 750 ms, frena y exige una nueva selección de driver. Cada mensaje JSON recibido por WebSocket se reenvía sin modificar, terminado en `LF`; las líneas vacías, demasiado largas (>512 bytes) o con CR/LF literal se rechazan.
 
 ## Red y endpoint
 
@@ -31,19 +53,18 @@ La sección “Solo cámara” inicia la petición y la cancela al salir del mod
 
 ## Compilar y cargar
 
-Desde la raíz del proyecto:
+Desde la raíz del proyecto, compila cada firmware por separado:
 
 ```sh
-pio run
-pio run -t upload
-pio device monitor
+pio run -e esp32cam
+pio run -e esp32dev
 ```
 
-Selecciona el puerto de la ESP32-CAM con `--upload-port` o `--port` si PlatformIO no lo detecta automáticamente.
+Carga cada entorno a la placa correspondiente con `pio run -e esp32cam -t upload` o `pio run -e esp32dev -t upload`. Si PlatformIO no detecta automáticamente el puerto, indica `--upload-port`. El monitor serie de la CAM muestra Wi-Fi/cámara y el del DevKit muestra el estado del router y la UART.
 
 ## Prueba
 
-1. Carga el firmware raíz en la ESP32-CAM y reinicia la placa.
+1. Carga `esp32cam` en la DFR0602 y `esp32dev` en la ESP32 DevKit; conecta GPIO13→GPIO16 y GND común.
 2. Confirma por Serial que el AP inició y que `esp_camera` inicializó con PID OV3660 (`0x3660`).
 3. Con el teléfono conectado al AP, abre `http://192.168.4.1:82/health`; debe responder con `"camera":"ready"` y el PID del sensor.
 4. Abre `http://192.168.4.1:82/stream` y confirma que el video se actualice.
