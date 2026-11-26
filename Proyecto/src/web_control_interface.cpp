@@ -28,6 +28,7 @@ bool hasConnectedClients() {
 void sendHeartbeat() {
   Serial1.write("!\n", 2);
   lastHeartbeatMs = millis();
+  Serial.println("[UART] Heartbeat enviado: !");
 }
 
 void handleWebSocketEvent(uint8_t clientId, WStype_t eventType,
@@ -43,9 +44,12 @@ void handleWebSocketEvent(uint8_t clientId, WStype_t eventType,
       Serial.printf("[WebSocket] Cliente #%u desconectado\n", clientId);
       if (!hasConnectedClients()) {
         Serial1.write("!STOP\n", 6);
+        Serial.println("[UART] Enviado !STOP al ESP32 de motores");
       }
       break;
     case WStype_TEXT:
+      Serial.printf("[WebSocket] Texto recibido #%u: %u bytes\n",
+                    clientId, static_cast<unsigned int>(length));
       if (length == 0 || length > maxControlFrameSize) {
         Serial.printf("[UART] Trama rechazada por longitud: %u\n",
                       static_cast<unsigned int>(length));
@@ -63,6 +67,9 @@ void handleWebSocketEvent(uint8_t clientId, WStype_t eventType,
 
       Serial1.write(payload, length);
       Serial1.write('\n');
+      Serial.printf("[UART] Trama enviada (%u bytes): %.*s\n",
+                    static_cast<unsigned int>(length),
+                    static_cast<int>(length), payload);
       break;
     default:
       break;

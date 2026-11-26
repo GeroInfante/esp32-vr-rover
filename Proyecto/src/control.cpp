@@ -18,10 +18,14 @@ bool ControlRouter::handleFrame(const uint8_t *frame, size_t length) {
   }
 
   JsonDocument document;
-  if (deserializeJson(document, frame, length) != DeserializationError::Ok ||
-      !document.is<JsonObject>()) {
+  DeserializationError error = deserializeJson(document, frame, length);
+  if (error != DeserializationError::Ok || !document.is<JsonObject>()) {
+    Serial.printf("[ControlRouter] JSON invalido: %s\n", error.c_str());
     return false;
   }
+
+  Serial.printf("[ControlRouter] JSON valido, type=%s\n",
+                document["type"] | "<ausente>");
 
   const char *type = document["type"] | "";
   if (strcmp(type, "select") == 0) {
@@ -37,11 +41,20 @@ bool ControlRouter::handleFrame(const uint8_t *frame, size_t length) {
     return true;
   }
 
-  if (strcmp(type, "control") != 0 || selectedDriver_ == nullptr ||
-      !document.containsKey("data")) {
+  if (strcmp(type, "control") != 0) {
+    Serial.printf("[ControlRouter] type no reconocido: %s\n", type);
+    return false;
+  }
+  if (selectedDriver_ == nullptr) {
+    Serial.println("[ControlRouter] Control recibido sin driver seleccionado");
+    return false;
+  }
+  if (!document["data"].is<JsonVariantConst>()) {
+    Serial.println("[ControlRouter] Control sin campo data");
     return false;
   }
 
+  Serial.printf("[ControlRouter] Enviando control a: %s\n", selectedDriver_->id());
   return selectedDriver_->process(document["data"].as<JsonVariantConst>());
 }
 

@@ -48,6 +48,22 @@ La página principal se sirve desde `http://192.168.4.1`. El stream y el estado 
 
 - Stream: `http://192.168.4.1:82/stream`.
 - Estado: `http://192.168.4.1:82/health`.
+- Stream UDP para Unity: puerto `5005`.
+
+Unity envía `START` al puerto 5005 para registrar su IP y puerto origen. La CAM responde con JPEG fragmentados y reemplaza el registro si Unity vuelve a enviar `START`. Al desactivar el componente Unity envía `STOP`.
+
+Cada datagrama UDP usa este encabezado little-endian de 16 bytes:
+
+| Offset | Tipo | Campo |
+| --- | --- | --- |
+| 0 | 4 bytes | Magic `AEC1` |
+| 4 | uint32 | ID del frame |
+| 8 | uint32 | Largo total del JPEG |
+| 12 | uint16 | Índice de parte |
+| 14 | uint16 | Cantidad de partes |
+| 16 | bytes | Datos JPEG |
+
+La carga útil máxima es de 1384 bytes por datagrama. Un frame incompleto se descarta en Unity.
 
 La sección “Solo cámara” inicia la petición y la cancela al salir del modo.
 

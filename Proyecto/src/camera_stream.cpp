@@ -5,9 +5,14 @@
 #include <esp_camera.h>
 #include <esp_http_server.h>
 #include <lwip/sockets.h>
+#include <WiFiUdp.h>
 
 namespace {
 constexpr uint16_t cameraHttpPort = 82;
+constexpr uint16_t cameraUdpPort = 5005;
+constexpr uint16_t udpPayloadSize = 1384;
+constexpr uint32_t udpFrameIntervalMs = 100;
+constexpr char udpMagic[] = {'A', 'E', 'C', '1'};
 constexpr char multipartBoundary[] = "frame";
 constexpr int cameraPinPwdn = 32;
 constexpr int cameraPinReset = -1;
@@ -27,7 +32,78 @@ constexpr int cameraPinHref = 23;
 constexpr int cameraPinPclk = 22;
 
 httpd_handle_t cameraHttpServer = nullptr;
+WiFiUDP cameraUdp;
 bool cameraReady = false;
+bool udpStreaming = false;
+IPAddress udpTargetAddress;
+uint16_t udpTargetPort = 0;
+uint32_t udpFrameId = 0;
+uint32_t udpNextFrameMs = 0;
+
+void writeLittleEndian32(uint8_t *output, uint32_t value) {
+  output[0] = static_cast<uint8_t>(value);
+  output[1] = static_cast<uint8_t>(value >> 8);
+  output[2] = static_cast<uint8_t>(value >> 16);
+  output[3] = static_cast<uint8_t>(value >> 24);
+}
+
+void writeLittleEndian16(uint8_t *output, uint16_t value) {
+  output[0] = static_cast<uint8_t>(value);
+  output[1] = static_cast<uint8_t>(value >> 8);
+}
+
+void handleUdpCommands() {
+  const int packetSize = cameraUdp.parsePacket();
+  if (packetSize <= 0) return;
+
+  char command[33] = {};
+  const int readLength = cameraUdp.read(command, sizeof(command) - 1);
+  cameraUdp.clear();
+  if (readLength <= 0) return;
+
+  command[readLength] = '\0';
+  if (strcmp(command, "START") == 0) {
+    udpTargetAddress = cameraUdp.remoteIP();
+    udpTargetPort = cameraUdp.remotePort();
+    udpStreaming = true;
+    udpNextFrameMs = millis();
+    Serial.printf("[Camera UDP] Streaming iniciado para %s:%u\n",
+                  udpTargetAddress.toString().c_str(), udpTargetPort);
+  } else if (strcmp(command, "STOP") == 0) {
+    udpStreaming = false;
+    udpTargetPort = 0;
+    Serial.println("[Camera UDP] Streaming detenido");
+  }
+}
+
+void sendUdpFrame(const camera_fb_t *frame) {
+  if (!udpStreaming || frame == nullptr || frame->len == 0) return;
+
+  const uint32_t frameLength = frame->len;
+  const uint16_t partCount = static_cast<uint16_t>(
+      (frameLength + udpPayloadSize - 1) / udpPayloadSize);
+  const uint32_t frameId = ++udpFrameId;
+
+  for (uint16_t partIndex = 0; partIndex < partCount; ++partIndex) {
+    const uint32_t offset = static_cast<uint32_t>(partIndex) * udpPayloadSize;
+    const uint16_t payloadLength = static_cast<uint16_t>(
+        frameLength - offset < udpPayloadSize
+            ? frameLength - offset
+            : udpPayloadSize);
+
+    uint8_t packet[4 + 4 + 4 + 2 + 2 + udpPayloadSize];
+    memcpy(packet, udpMagic, sizeof(udpMagic));
+    writeLittleEndian32(packet + 4, frameId);
+    writeLittleEndian32(packet + 8, frameLength);
+    writeLittleEndian16(packet + 12, partIndex);
+    writeLittleEndian16(packet + 14, partCount);
+    memcpy(packet + 16, frame->buf + offset, payloadLength);
+
+    cameraUdp.beginPacket(udpTargetAddress, udpTargetPort);
+    cameraUdp.write(packet, 16 + payloadLength);
+    cameraUdp.endPacket();
+  }
+}
 
 esp_err_t streamHandler(httpd_req_t *request) {
   if (!cameraReady) {
@@ -196,6 +272,33 @@ bool startCameraHttpServer() {
 } // namespace
 
 void iniciarStreamCamara() {
+  Serial.println("[Camera] Inicializando sensor...");
   cameraReady = initializeCamera();
-  startCameraHttpServer();
+  Serial.printf("[Camera] Resultado: %s\n", cameraReady ? "lista" : "fallo");
+  if (!startCameraHttpServer()) {
+    Serial.println("[Camera] No se pudo iniciar el servidor HTTP de video");
+  }
+
+  if (cameraUdp.begin(cameraUdpPort)) {
+    Serial.printf("[Camera UDP] Puerto iniciado: %u\n", cameraUdpPort);
+  } else {
+    Serial.println("[Camera UDP] No se pudo iniciar el socket");
+  }
+}
+
+void actualizarStreamCamara() {
+  if (!cameraReady) return;
+
+  handleUdpCommands();
+  if (!udpStreaming || millis() - udpNextFrameMs < udpFrameIntervalMs) return;
+
+  udpNextFrameMs = millis();
+  camera_fb_t *frame = esp_camera_fb_get();
+  if (frame == nullptr) {
+    Serial.println("[Camera UDP] Frame capture failed");
+    return;
+  }
+
+  sendUdpFrame(frame);
+  esp_camera_fb_return(frame);
 }

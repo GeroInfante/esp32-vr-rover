@@ -25,3 +25,17 @@ The component reconnects every two seconds after a connection loss and sends
 the driver selection plus neutral control when the connection is established.
 The firmware does not currently stop the vehicle automatically when the
 WebSocket disconnects, so do not treat reconnection as a vehicle failsafe.
+
+## Camera frames over UDP
+
+Copy `Esp32CameraReceiver.cs` into `Assets/Scripts` and add it to a GameObject.
+Its default host is `192.168.4.1` and UDP port is `5005`. The component sends
+`START` when enabled and `STOP` when disabled or destroyed.
+
+Subscribe to `FrameReceived` to receive the latest Unity `Texture2D`, or read
+`LatestFrame`. The receiver reassembles fragment headers `AEC1`, discards
+incomplete frames and updates no more than the latest complete JPEG.
+
+For a UI preview, assign `LatestFrame` to a `RawImage.texture` in the
+`FrameReceived` callback. For a 3D surface, assign it to the material's
+`mainTexture` property.

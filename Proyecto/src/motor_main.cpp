@@ -45,6 +45,9 @@ void handleCompleteFrame() {
 
   if (frameLength == sizeof(heartbeatFrame) - 1 &&
       memcmp(frameBuffer, heartbeatFrame, sizeof(heartbeatFrame) - 1) == 0) {
+    if (!controlLinkActive) {
+      Serial.println("[UART] Primer heartbeat recibido: enlace activo");
+    }
     controlLinkActive = true;
     lastHeartbeatMs = millis();
   } else if (frameLength == sizeof(stopFrame) - 1 &&
@@ -54,6 +57,9 @@ void handleCompleteFrame() {
     controlLinkActive = false;
     Serial.println("[UART] CAM desconectada: freno aplicado");
   } else if (frameLength > 0 && controlLinkActive) {
+    Serial.printf("[UART] Trama completa recibida (%u bytes): %.*s\n",
+                  static_cast<unsigned int>(frameLength),
+                  static_cast<int>(frameLength), frameBuffer);
     if (!controlRouter.handleFrame(frameBuffer, frameLength)) {
       Serial.println("[UART] JSON rechazado por ControlRouter");
     }
@@ -108,15 +114,18 @@ void enforceHeartbeatTimeout() {
 
 void setup() {
   Serial.begin(115200);
+  delay(100);
+  Serial.println("[BOOT] ESP32 de motores iniciando");
   Serial2.begin(controlLinkBaud, SERIAL_8N1, controlLinkRxPin, -1);
 
+  Serial.println("[BOOT] Registrando drivers de control...");
   controlRouter.registerDriver(gyroscopeDriver);
   controlRouter.registerDriver(joystickDriver);
   controlRouter.registerDriver(wasdDriver);
   controlRouter.registerDriver(unityDriver);
   car_init();
 
-  Serial.printf("[Control] UART2 RX GPIO%d a %lu baudios; motores listos\n",
+  Serial.printf("[BOOT] ESP32 de motores listo | UART2 RX GPIO%d a %lu baudios\n",
                 controlLinkRxPin, static_cast<unsigned long>(controlLinkBaud));
 }
 
