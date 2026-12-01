@@ -44,7 +44,7 @@ La ESP32-CAM crea el punto de acceso y también sirve la cámara:
 
 - SSID: `Proyecto-Autito`
 - Contraseña: `autito1234` (debe coincidir con `src/web_control_interface.cpp`).
-La página principal se sirve desde `http://192.168.4.1`. El stream y el estado usan el puerto 82 del mismo host:
+La CAM ya no sirve una página web propia (puerto 80). El control llega por WebSocket en el puerto 81 y el stream y el estado usan el puerto 82 del mismo host:
 
 - Stream: `http://192.168.4.1:82/stream`.
 - Estado: `http://192.168.4.1:82/health`.
@@ -65,8 +65,6 @@ Cada datagrama UDP usa este encabezado little-endian de 16 bytes:
 
 La carga útil máxima es de 1384 bytes por datagrama. Un frame incompleto se descarta en Unity.
 
-La sección “Solo cámara” inicia la petición y la cancela al salir del modo.
-
 ## Compilar y cargar
 
 Desde la raíz del proyecto, compila cada firmware por separado:
@@ -84,6 +82,5 @@ Carga cada entorno a la placa correspondiente con `pio run -e esp32cam -t upload
 2. Confirma por Serial que el AP inició y que `esp_camera` inicializó con PID OV3660 (`0x3660`).
 3. Con el teléfono conectado al AP, abre `http://192.168.4.1:82/health`; debe responder con `"camera":"ready"` y el PID del sensor.
 4. Abre `http://192.168.4.1:82/stream` y confirma que el video se actualice.
-5. Entra a “Solo cámara” en `http://192.168.4.1`, cambia a otro modo y vuelve a entrar.
 
 Si `/health` no responde, revisa el monitor serie y que estés conectado al AP de la ESP32-CAM. Si responde con `"camera":"unavailable"`, revisa el flex, el pinout y la alimentación; Serial muestra el error de inicialización.

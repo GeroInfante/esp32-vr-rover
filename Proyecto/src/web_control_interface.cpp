@@ -1,9 +1,7 @@
 #include "web_control_interface.h"
-#include "web_page.h"
 
 #include <Arduino.h>
 #include <WiFi.h>
-#include <WebServer.h>
 #include <WebSocketsServer.h>
 
 namespace {
@@ -13,7 +11,6 @@ constexpr uint16_t webSocketPort = 81;
 constexpr size_t maxControlFrameSize = 512;
 constexpr uint32_t heartbeatIntervalMs = 200;
 
-WebServer httpServer(80);
 WebSocketsServer webSocketServer(webSocketPort);
 bool connectedClients[256] = {};
 uint32_t lastHeartbeatMs = 0;
@@ -85,19 +82,13 @@ void iniciarInterfazWeb() {
   WiFi.setSleep(false);
   WiFi.softAPbandwidth(WIFI_BW_HT20);
   Serial.printf("[WiFi] AP iniciado: %s (IP: %s)\n", accessPointName, WiFi.softAPIP().toString().c_str());
-  httpServer.on("/", HTTP_GET, []() {
-    httpServer.send_P(200, "text/html", paginaHTML);
-  });
-  httpServer.begin();
 
   webSocketServer.begin();
   webSocketServer.onEvent(handleWebSocketEvent);
   Serial.printf("[WebSocket] Servidor iniciado en puerto %u\n", webSocketPort);
-  Serial.println("[HTTP] Servidor iniciado en puerto 80");
 }
 
 void actualizarInterfazWeb() {
-  httpServer.handleClient();
   webSocketServer.loop();
 
   if (hasConnectedClients() && millis() - lastHeartbeatMs >= heartbeatIntervalMs) {
