@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Primer plano del ícono adaptable: volante lima con la marca roja de centro arriba.
+     Lienzo de 108 dp; todo el dibujo queda dentro de la zona segura (círculo de 66 dp, radio 33):
+     el aro llega a radio 26.75. También se usa como ícono monocromo (solo cuenta el alfa). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Aro: círculo de radio 24 centrado en (54,54) -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M30,54 A24,24 0 1,1 78,54 A24,24 0 1,1 30,54 Z"
+        android:strokeWidth="5.5"
+        android:strokeColor="#D7ED38" />
+
+    <!-- Tres rayos (izquierda, derecha y abajo), más anchos junto al aro -->
+    <path
+        android:fillColor="#D7ED38"
+        android:pathData="M48,51.8 L31.5,50.2 L31.5,57.8 L48,56.2 Z M60,51.8 L76.5,50.2 L76.5,57.8 L60,56.2 Z M51.8,60 L50.2,76.5 L57.8,76.5 L56.2,60 Z" />
+
+    <!-- Maza con el centro hueco (evenOdd) -->
+    <path
+        android:fillColor="#D7ED38"
+        android:fillType="evenOdd"
+        android:pathData="M47,54 A7,7 0 1,1 61,54 A7,7 0 1,1 47,54 Z M51.5,54 A2.5,2.5 0 1,1 56.5,54 A2.5,2.5 0 1,1 51.5,54 Z" />
+
+    <!-- Marca roja de centro sobre el aro, como en los volantes de carrera (de -100° a -80°) -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M49.83,30.36 A24,24 0 0,1 58.17,30.36"
+        android:strokeWidth="5.9"
+        android:strokeColor="#F05239" />
+</vector>

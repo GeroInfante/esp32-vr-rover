@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Los textos de la interfaz van inline en Kotlin; acá solo lo que usa el manifest. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="es">
+    <string name="app_name">Control Autito</string>
+</resources>
