@@ -12,6 +12,9 @@ public sealed class Esp32CameraReceiver : MonoBehaviour
     [SerializeField] private int cameraPort = 5005;
     [SerializeField] private float frameTimeoutSeconds = 1f;
 
+    private const int UdpPayloadSize = 1384;
+    private const int MaxUdpPartCount = 512;
+
     private readonly Dictionary<uint, PendingFrame> pendingFrames =
         new Dictionary<uint, PendingFrame>();
 
@@ -180,8 +183,9 @@ public sealed class Esp32CameraReceiver : MonoBehaviour
         ushort partIndex = ReadUInt16(packet, 12);
         ushort partCount = ReadUInt16(packet, 14);
 
-        if (frameLength == 0 || frameLength > 65536 ||
-            partCount == 0 || partCount > 512 || partIndex >= partCount)
+        if (frameLength == 0 ||
+            frameLength > (uint)(UdpPayloadSize * MaxUdpPartCount) ||
+            partCount == 0 || partCount > MaxUdpPartCount || partIndex >= partCount)
         {
             return;
         }
@@ -194,7 +198,7 @@ public sealed class Esp32CameraReceiver : MonoBehaviour
         }
 
         int payloadLength = packet.Length - 16;
-        int destinationOffset = partIndex * 1384;
+        int destinationOffset = partIndex * UdpPayloadSize;
         if (destinationOffset + payloadLength > frameLength)
         {
             return;

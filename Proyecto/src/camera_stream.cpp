@@ -11,7 +11,7 @@ namespace {
 constexpr uint16_t cameraHttpPort = 82;
 constexpr uint16_t cameraUdpPort = 5005;
 constexpr uint16_t udpPayloadSize = 1384;
-constexpr uint32_t udpFrameIntervalMs = 100;
+constexpr uint16_t udpMaxPartCount = 512;
 constexpr char udpMagic[] = {'A', 'E', 'C', '1'};
 constexpr char multipartBoundary[] = "frame";
 constexpr int cameraPinPwdn = 32;
@@ -38,7 +38,6 @@ bool udpStreaming = false;
 IPAddress udpTargetAddress;
 uint16_t udpTargetPort = 0;
 uint32_t udpFrameId = 0;
-uint32_t udpNextFrameMs = 0;
 
 void writeLittleEndian32(uint8_t *output, uint32_t value) {
   output[0] = static_cast<uint8_t>(value);
@@ -66,7 +65,6 @@ void handleUdpCommands() {
     udpTargetAddress = cameraUdp.remoteIP();
     udpTargetPort = cameraUdp.remotePort();
     udpStreaming = true;
-    udpNextFrameMs = millis();
     Serial.printf("[Camera UDP] Streaming iniciado para %s:%u\n",
                   udpTargetAddress.toString().c_str(), udpTargetPort);
   } else if (strcmp(command, "STOP") == 0) {
@@ -80,8 +78,15 @@ void sendUdpFrame(const camera_fb_t *frame) {
   if (!udpStreaming || frame == nullptr || frame->len == 0) return;
 
   const uint32_t frameLength = frame->len;
-  const uint16_t partCount = static_cast<uint16_t>(
-      (frameLength + udpPayloadSize - 1) / udpPayloadSize);
+  const uint32_t requiredPartCount =
+      (frameLength + udpPayloadSize - 1) / udpPayloadSize;
+  if (requiredPartCount > udpMaxPartCount) {
+    Serial.printf("[Camera UDP] Frame demasiado grande: %lu bytes (%lu partes)\n",
+                  static_cast<unsigned long>(frameLength),
+                  static_cast<unsigned long>(requiredPartCount));
+    return;
+  }
+  const uint16_t partCount = static_cast<uint16_t>(requiredPartCount);
   const uint32_t frameId = ++udpFrameId;
 
   for (uint16_t partIndex = 0; partIndex < partCount; ++partIndex) {
@@ -205,8 +210,8 @@ bool initializeCamera() {
   config.pixel_format = PIXFORMAT_JPEG;
   // Con PSRAM disponible se pueden mantener dos buffers de mayor resolucion.
   config.frame_size = psramFound() ? FRAMESIZE_VGA : FRAMESIZE_QVGA;
-  // 0-63, mayor numero = menos calidad y fotogramas mas livianos para el Wi-Fi.
-  config.jpeg_quality = 15;
+  // 0-63: valores mas altos reducen calidad y tamano; 30 aligera los frames UDP.
+  config.jpeg_quality = 30;
   // Dos buffers: la camara captura el proximo fotograma mientras se envia el actual.
   config.fb_count = 2;
   config.fb_location = psramFound() ? CAMERA_FB_IN_PSRAM : CAMERA_FB_IN_DRAM;
@@ -290,9 +295,8 @@ void actualizarStreamCamara() {
   if (!cameraReady) return;
 
   handleUdpCommands();
-  if (!udpStreaming || millis() - udpNextFrameMs < udpFrameIntervalMs) return;
+  if (!udpStreaming) return;
 
-  udpNextFrameMs = millis();
   camera_fb_t *frame = esp_camera_fb_get();
   if (frame == nullptr) {
     Serial.println("[Camera UDP] Frame capture failed");
