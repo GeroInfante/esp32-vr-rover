@@ -1,0 +1,24 @@
+# Gradle y Kotlin (en cualquier nivel: raíz, app/, core/)
+.gradle/
+build/
+.kotlin/
+
+# Configuración local de cada máquina (ruta del SDK)
+/local.properties
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+captures/
+.cxx/
+.externalNativeBuild/
+
+# Claves de firma y artefactos exportados: nunca se versionan
+*.jks
+*.keystore
+*.apk
+*.aab
+*.hprof
+
+# Sistema operativo
+.DS_Store
